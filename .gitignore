@@ -25,6 +25,7 @@ macos/Runner/GoogleService-Info.plist
 
 # Secrets — never commit real Firebase config
 lib/firebase_options.dart
+web/firebase-config.js
 .env
 *.keystore
 *.jks
