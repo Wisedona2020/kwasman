@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../data/sample_data.dart';
 import '../models/car.dart';
+import '../services/whatsapp.dart';
+import '../theme/app_theme.dart';
+import '../widgets/action_button.dart';
 import '../widgets/banner_carousel.dart';
 import '../widgets/car_card.dart';
 import '../widgets/services_grid.dart';
@@ -27,16 +29,17 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Car> get _visibleCars =>
       sampleCars.where((c) => c.matches(_query)).toList(growable: false);
 
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() => _query = '');
+  }
+
   @override
   Widget build(BuildContext context) {
     final cars = _visibleCars;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFF97316),
-        foregroundColor: Colors.white,
-        centerTitle: true,
         title: const Text(
           BusinessInfo.name,
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
@@ -56,7 +59,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Center(
                       child: Text(
                         'No vehicles match your search.',
-                        style: TextStyle(color: Colors.white70),
+                        style: TextStyle(color: AppColors.textMuted),
                       ),
                     ),
                   )
@@ -83,10 +86,19 @@ class _HomeScreenState extends State<HomeScreen> {
       child: TextField(
         controller: _searchController,
         onChanged: (v) => setState(() => _query = v),
-        style: const TextStyle(color: Colors.white),
+        textInputAction: TextInputAction.search,
+        style: const TextStyle(color: Colors.black87),
         decoration: InputDecoration(
           hintText: 'Search vehicle...',
           hintStyle: const TextStyle(color: Colors.black45),
+          prefixIcon: const Icon(Icons.search, color: Colors.black45),
+          suffixIcon: _query.isEmpty
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.clear, color: Colors.black45),
+                  tooltip: 'Clear search',
+                  onPressed: _clearSearch,
+                ),
           filled: true,
           fillColor: Colors.white,
           contentPadding: const EdgeInsets.symmetric(
@@ -110,7 +122,7 @@ class _HomeScreenState extends State<HomeScreen> {
         style: const TextStyle(
           fontSize: 18,
           fontWeight: FontWeight.bold,
-          color: Colors.white,
+          color: AppColors.textPrimary,
         ),
       ),
     );
@@ -124,51 +136,29 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Text(
             '📞 ${BusinessInfo.phonePrimary} / ${BusinessInfo.phoneSecondary}',
-            style: const TextStyle(color: Colors.white, fontSize: 15),
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 15,
+            ),
           ),
           const SizedBox(height: 6),
           Text(
             '📍 ${BusinessInfo.address}',
-            style: const TextStyle(color: Colors.white, fontSize: 15),
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 15,
+            ),
           ),
           const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: _openBusinessWhatsApp,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF25D366),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              child: const Text(
-                'Chat Business on WhatsApp',
-                style: TextStyle(fontSize: 15),
-              ),
-            ),
+          ActionButton(
+            label: 'Chat Business on WhatsApp',
+            color: AppColors.whatsapp,
+            icon: Icons.chat_bubble_outline,
+            onPressed: () =>
+                openWhatsApp(context, 'Hello Kwasman Links Ventures'),
           ),
         ],
       ),
     );
-  }
-
-  Future<void> _openBusinessWhatsApp() async {
-    final uri = BusinessInfo.whatsappUri('Hello Kwasman Links Ventures');
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!ok) {
-        messenger.showSnackBar(
-          SnackBar(content: Text('Could not open WhatsApp: $uri')),
-        );
-      }
-    } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(content: Text('Could not open WhatsApp: $e')),
-      );
-    }
   }
 }

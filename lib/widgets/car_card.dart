@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../data/sample_data.dart';
 import '../models/car.dart';
+import '../services/whatsapp.dart';
+import '../theme/app_theme.dart';
+import 'action_button.dart';
 
 /// A single vehicle listing with "View Details" and WhatsApp actions.
 class CarCard extends StatelessWidget {
@@ -16,7 +18,7 @@ class CarCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 15),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -31,10 +33,13 @@ class CarCard extends StatelessWidget {
               fit: BoxFit.cover,
               errorBuilder: (context, error, stack) => Container(
                 height: 140,
-                color: const Color(0xFF0F172A),
+                color: AppColors.background,
                 alignment: Alignment.center,
-                child: const Icon(Icons.directions_car_outlined,
-                    color: Colors.white38, size: 40),
+                child: const Icon(
+                  Icons.directions_car_outlined,
+                  color: AppColors.textFaint,
+                  size: 40,
+                ),
               ),
             ),
           ),
@@ -44,25 +49,27 @@ class CarCard extends StatelessWidget {
             style: const TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.bold,
-              color: Colors.white,
+              color: AppColors.textPrimary,
             ),
           ),
           const SizedBox(height: 4),
           Text(
             'Price: ${car.price}',
-            style: const TextStyle(color: Colors.white70),
+            style: const TextStyle(color: AppColors.textMuted),
           ),
           const SizedBox(height: 6),
-          _ActionButton(
+          ActionButton(
             label: 'View Details',
-            color: const Color(0xFFF97316),
+            color: AppColors.brand,
+            icon: Icons.info_outline,
             onPressed: () => _showDetails(context),
           ),
           const SizedBox(height: 6),
-          _ActionButton(
+          ActionButton(
             label: 'Chat on WhatsApp',
-            color: const Color(0xFF25D366),
-            onPressed: () => _openWhatsApp(context),
+            color: AppColors.whatsapp,
+            icon: Icons.chat_bubble_outline,
+            onPressed: () => openWhatsApp(context, car.whatsappMessage),
           ),
         ],
       ),
@@ -73,12 +80,24 @@ class CarCard extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        title: Text(car.name, style: const TextStyle(color: Colors.white)),
-        content: Text(
-          'Price: ${car.price}\n\nContact ${BusinessInfo.phonePrimary} '
-          'for full details.',
-          style: const TextStyle(color: Colors.white70),
+        title: Text(
+          car.name,
+          style: const TextStyle(color: AppColors.textPrimary),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _detailRow('Price', car.price),
+            if (car.year != null) _detailRow('Year', '${car.year}'),
+            _detailRow('Condition', car.condition),
+            if (car.mileage != null) _detailRow('Mileage', car.mileage!),
+            const SizedBox(height: 12),
+            Text(
+              'Contact ${BusinessInfo.phonePrimary} for full details.',
+              style: const TextStyle(color: AppColors.textMuted),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -90,53 +109,27 @@ class CarCard extends StatelessWidget {
     );
   }
 
-  Future<void> _openWhatsApp(BuildContext context) async {
-    final uri = BusinessInfo.whatsappUri(car.whatsappMessage);
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!ok) {
-        messenger.showSnackBar(
-          SnackBar(content: Text('Could not open WhatsApp: $uri')),
-        );
-      }
-    } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(content: Text('Could not open WhatsApp: $e')),
-      );
-    }
-  }
-}
-
-/// Full-width button matching the original `.btn` styling.
-class _ActionButton extends StatelessWidget {
-  const _ActionButton({
-    required this.label,
-    required this.color,
-    required this.onPressed,
-  });
-
-  final String label;
-  final Color color;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      child: ElevatedButton(
-        onPressed: onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: color,
-          foregroundColor: Colors.white,
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
+  Widget _detailRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 84,
+            child: Text(
+              label,
+              style: const TextStyle(color: AppColors.textMuted),
+            ),
           ),
-        ),
-        child: Text(label, style: const TextStyle(fontSize: 15)),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(color: AppColors.textPrimary),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
-// WhatsApp links are opened via url_launcher's launchUrl in _openWhatsApp.

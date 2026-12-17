@@ -18,16 +18,24 @@ class BusinessInfo {
 /// Placeholder listings. Replace with data from Firestore once wired up.
 const List<Car> sampleCars = <Car>[
   Car(
+    id: 'corolla-2020',
     name: 'Toyota Corolla 2020',
     price: 'GHS 120,000',
     imageAsset: 'assets/images/corolla.jpg',
     whatsappMessage: 'Hello I want Toyota Corolla 2020',
+    year: 2020,
+    condition: 'Used',
+    mileage: '48,000 km',
   ),
   Car(
+    id: 'rangerover-sport',
     name: 'Range Rover Sport',
     price: 'GHS 350,000',
     imageAsset: 'assets/images/rangerover.jpg',
     whatsappMessage: 'Hello I am interested in Range Rover Sport',
+    year: 2019,
+    condition: 'Used',
+    mileage: '62,000 km',
   ),
 ];
 
