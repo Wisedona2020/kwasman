@@ -1,8 +1,11 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../data/sample_data.dart';
 import '../models/car.dart';
+import '../services/admin_service.dart';
 import '../services/auth_service.dart';
+import '../services/car_repository.dart';
 import '../services/whatsapp.dart';
 import '../theme/app_theme.dart';
 import '../widgets/account_button.dart';
@@ -10,6 +13,7 @@ import '../widgets/action_button.dart';
 import '../widgets/banner_carousel.dart';
 import '../widgets/car_card.dart';
 import '../widgets/services_grid.dart';
+import 'admin_dashboard.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -21,6 +25,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _searchController = TextEditingController();
   final AuthService _authService = AuthService();
+  final CarRepository _repository = CarRepository();
+  const AdminService _adminService = AdminService();
   String _query = '';
 
   @override
@@ -29,8 +35,16 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  List<Car> get _visibleCars =>
-      sampleCars.where((c) => c.matches(_query)).toList(growable: false);
+  List<Car> _visibleCars(List<Car> cars) =>
+      cars.where((c) => c.matches(_query)).toList(growable: false);
+
+  Future<void> _openAdmin() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AdminDashboard(repository: _repository),
+      ),
+    );
+  }
 
   void _clearSearch() {
     _searchController.clear();
@@ -39,17 +53,44 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final cars = _visibleCars;
-
     return Scaffold(
       appBar: AppBar(
         title: const Text(
           BusinessInfo.name,
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
         ),
-        actions: [AccountButton(authService: _authService)],
+        actions: [
+          // Admin entry point appears only for allowlisted accounts.
+          StreamBuilder<User?>(
+            stream: _authService.authStateChanges,
+            builder: (context, snap) {
+              if (!_adminService.isAdmin(snap.data)) {
+                return const SizedBox.shrink();
+              }
+              return IconButton(
+                icon: const Icon(Icons.admin_panel_settings_outlined),
+                tooltip: 'Manage listings',
+                onPressed: _openAdmin,
+              );
+            },
+          ),
+          AccountButton(authService: _authService),
+        ],
       ),
-      body: ListView(
+      body: StreamBuilder<List<Car>>(
+        stream: _repository.watchCars(),
+        builder: (context, snap) {
+          // Fall back to the bundled sample data while Firestore loads or if
+          // it is unavailable, so the shop is never blank.
+          final all = snap.data ?? sampleCars;
+          return _body(_visibleCars(all));
+        },
+      ),
+    );
+  }
+
+  Widget _body(List<Car> cars) {
+    return ListView(
         padding: EdgeInsets.zero,
         children: [
           const BannerCarousel(assets: bannerAssets),
@@ -80,8 +121,7 @@ class _HomeScreenState extends State<HomeScreen> {
           _contactSection(),
           const SizedBox(height: 24),
         ],
-      ),
-    );
+      );
   }
 
   Widget _searchField() {

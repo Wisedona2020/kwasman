@@ -61,3 +61,30 @@ picked up immediately.
 - Run `flutterfire configure` to generate the real `lib/firebase_options.dart`
   (it is gitignored; the committed one is a placeholder).
 - Replace the 1x1 placeholder JPEGs in `assets/images/` with real photos.
+
+## Admin dashboard
+
+Signed-in accounts whose email is in `AdminService.adminEmails`
+(`lib/services/admin_service.dart`) see a shield icon in the app bar. It opens
+the dashboard, where listings can be created, edited and deleted.
+
+**Access is enforced in two places — both must be updated together:**
+
+1. `AdminService.adminEmails` — hides the UI from non-admins (convenience only).
+2. `firestore.rules` — the actual security boundary. Deploy with
+   `firebase deploy --only firestore:rules`.
+
+To make someone an admin, add their email to **both** files and redeploy.
+
+### Data storage
+
+Listings live in the Firestore `cars` collection. If Firestore is unreachable
+(rules not deployed, offline, emulator down) the repository falls back to an
+in-memory list seeded from `sampleCars` so the shop still renders — but edits
+are **not** persisted in that mode. `CarRepository.usingFallback` reports which
+mode is active.
+
+### Firestore setup
+
+1. Firebase console → Firestore Database → Create database.
+2. `firebase deploy --only firestore:rules`

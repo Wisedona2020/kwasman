@@ -38,4 +38,49 @@ class Car {
     // Every whitespace-separated term must appear somewhere in the listing.
     return q.split(RegExp(r'\s+')).every(_haystack.contains);
   }
+
+  /// Firestore representation. `id` is stored in the document too so a
+  /// round-trip through `fromMap` does not need the document snapshot.
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'name': name,
+        'price': price,
+        'imageAsset': imageAsset,
+        'whatsappMessage': whatsappMessage,
+        'year': year,
+        'condition': condition,
+        'mileage': mileage,
+      };
+
+  factory Car.fromMap(Map<String, dynamic> map) => Car(
+        id: (map['id'] ?? '') as String,
+        name: (map['name'] ?? '') as String,
+        price: (map['price'] ?? '') as String,
+        imageAsset: (map['imageAsset'] ?? '') as String,
+        whatsappMessage: (map['whatsappMessage'] ?? '') as String,
+        year: (map['year'] as num?)?.toInt(),
+        condition: (map['condition'] ?? 'Used') as String,
+        mileage: map['mileage'] as String?,
+      );
+
+  Car copyWith({
+    String? id,
+    String? name,
+    String? price,
+    String? imageAsset,
+    String? whatsappMessage,
+    int? year,
+    String? condition,
+    String? mileage,
+  }) =>
+      Car(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        price: price ?? this.price,
+        imageAsset: imageAsset ?? this.imageAsset,
+        whatsappMessage: whatsappMessage ?? this.whatsappMessage,
+        year: year ?? this.year,
+        condition: condition ?? this.condition,
+        mileage: mileage ?? this.mileage,
+      );
 }

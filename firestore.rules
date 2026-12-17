@@ -1,0 +1,29 @@
+rules_version = '2';
+
+// Firestore security rules for Kwasman Links Ventures.
+//
+// Listings are world-readable (the shop is public) but only allowlisted admin
+// accounts may write. The email list here MUST mirror AdminService.adminEmails
+// in lib/services/admin_service.dart — the client check is UX, this is the
+// actual security boundary.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email in [
+             'admin@kwasman-link.firebaseapp.com'
+           ];
+    }
+
+    match /cars/{carId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Deny everything else by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
