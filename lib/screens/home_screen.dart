@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../data/sample_data.dart';
 import '../models/car.dart';
+import '../services/auth_service.dart';
 import '../services/whatsapp.dart';
 import '../theme/app_theme.dart';
+import '../widgets/account_button.dart';
 import '../widgets/action_button.dart';
 import '../widgets/banner_carousel.dart';
 import '../widgets/car_card.dart';
@@ -18,6 +20,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _searchController = TextEditingController();
+  final AuthService _authService = AuthService();
   String _query = '';
 
   @override
@@ -44,6 +47,7 @@ class _HomeScreenState extends State<HomeScreen> {
           BusinessInfo.name,
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
         ),
+        actions: [AccountButton(authService: _authService)],
       ),
       body: ListView(
         padding: EdgeInsets.zero,
