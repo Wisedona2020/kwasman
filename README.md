@@ -35,3 +35,29 @@ flutter run
 - WhatsApp links use `https://wa.me/233244244216` via `url_launcher`.
 - Listings are hardcoded in `lib/data/sample_data.dart`. Swap for Firestore
   reads when you're ready.
+
+## Deploy to Firebase Hosting
+
+Project: `kwasman-link` (see `.firebaserc`).
+
+```bash
+# one-time
+npm install -g firebase-tools
+firebase login
+
+# build + deploy
+./deploy.sh
+```
+
+`deploy.sh` runs `flutter pub get`, `flutter build web --release`, then
+`firebase deploy --only hosting`.
+
+Hosting serves `build/web` with an SPA rewrite to `index.html`, immutable
+caching for hashed JS/CSS, and `no-cache` for `index.html` so new builds are
+picked up immediately.
+
+### Before the first deploy
+
+- Run `flutterfire configure` to generate the real `lib/firebase_options.dart`
+  (it is gitignored; the committed one is a placeholder).
+- Replace the 1x1 placeholder JPEGs in `assets/images/` with real photos.
