@@ -1,0 +1,185 @@
+name: Android
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Show Flutter version
+        run: flutter --version
+
+      # lib/firebase_options.dart is gitignored, so CI generates it from
+      # repository secrets. Mirrors the generator in ci.yml.
+      - name: Generate firebase_options.dart
+        env:
+          API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          ANDROID_APP_ID: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
+          MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID }}
+          PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          AUTH_DOMAIN: ${{ secrets.FIREBASE_AUTH_DOMAIN }}
+          STORAGE_BUCKET: ${{ secrets.FIREBASE_STORAGE_BUCKET }}
+          MEASUREMENT_ID: ${{ secrets.FIREBASE_MEASUREMENT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${API_KEY:-}" ] || [ -z "${ANDROID_APP_ID:-}" ]; then
+            echo "::error::Missing FIREBASE_API_KEY / FIREBASE_ANDROID_APP_ID secrets."
+            echo "Add them under Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          mkdir -p lib
+          cat > lib/firebase_options.dart <<'DARTEOF'
+          // Generated in CI from repository secrets. Do not commit.
+          // ignore_for_file: type=lint
+          import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
+          import 'package:flutter/foundation.dart'
+              show defaultTargetPlatform, kIsWeb, TargetPlatform;
+
+          class DefaultFirebaseOptions {
+            static FirebaseOptions get currentPlatform {
+              if (kIsWeb) {
+                return web;
+              }
+              switch (defaultTargetPlatform) {
+                case TargetPlatform.android:
+                  return android;
+                case TargetPlatform.iOS:
+                case TargetPlatform.macOS:
+                case TargetPlatform.windows:
+                case TargetPlatform.linux:
+                  throw UnsupportedError(
+                    'This app is configured for web and Android. Run '
+                    'flutterfire configure to add support for __PLATFORM__.',
+                  );
+                default:
+                  throw UnsupportedError(
+                    'DefaultFirebaseOptions are not supported for this platform.',
+                  );
+              }
+            }
+
+            static const FirebaseOptions android = FirebaseOptions(
+              apiKey: '${API_KEY}',
+              appId: '${ANDROID_APP_ID}',
+              messagingSenderId: '${MESSAGING_SENDER_ID}',
+              projectId: '${PROJECT_ID}',
+              storageBucket: '${STORAGE_BUCKET}',
+            );
+
+            static const FirebaseOptions web = FirebaseOptions(
+              apiKey: '${API_KEY}',
+              appId: '${APP_ID}',
+              messagingSenderId: '${MESSAGING_SENDER_ID}',
+              projectId: '${PROJECT_ID}',
+              authDomain: '${AUTH_DOMAIN}',
+              storageBucket: '${STORAGE_BUCKET}',
+              measurementId: '${MEASUREMENT_ID}',
+            );
+          }
+          DARTEOF
+          sed -i \
+            -e "s|\${API_KEY}|${API_KEY}|g" \
+            -e "s|\${APP_ID}|${APP_ID}|g" \
+            -e "s|\${ANDROID_APP_ID}|${ANDROID_APP_ID}|g" \
+            -e "s|\${MESSAGING_SENDER_ID}|${MESSAGING_SENDER_ID}|g" \
+            -e "s|\${PROJECT_ID}|${PROJECT_ID}|g" \
+            -e "s|\${AUTH_DOMAIN}|${AUTH_DOMAIN}|g" \
+            -e "s|\${STORAGE_BUCKET}|${STORAGE_BUCKET}|g" \
+            -e "s|\${MEASUREMENT_ID}|${MEASUREMENT_ID}|g" \
+            -e "s|__PLATFORM__|\${defaultTargetPlatform.name}|g" \
+            lib/firebase_options.dart
+          echo "Generated lib/firebase_options.dart"
+
+      # google-services.json is gitignored. The google-services Gradle plugin
+      # fails the build if it is missing, so write it from secrets here.
+      - name: Generate android/app/google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GOOGLE_SERVICES_JSON:-}" ]; then
+            echo "::error::GOOGLE_SERVICES_JSON secret is not set."
+            echo "Download it from Firebase console -> Project settings ->"
+            echo "Your apps -> Android app -> google-services.json, then paste"
+            echo "the whole file into a repository secret of that name."
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          python3 -c 'import json; json.load(open("android/app/google-services.json"))'
+          echo "Wrote android/app/google-services.json"
+
+      # Optional release signing. When the secrets are absent the build falls
+      # back to debug signing (see android/app/build.gradle), so the APK is
+      # still installable for testing — just not publishable to Play.
+      - name: Configure release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_BASE64:-}" ]; then
+            echo "No ANDROID_KEYSTORE_BASE64 secret — building with debug signing."
+            exit 0
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storePassword=${STORE_PASSWORD}
+          keyPassword=${KEY_PASSWORD}
+          keyAlias=${KEY_ALIAS}
+          storeFile=upload-keystore.jks
+          EOF
+          echo "Configured release signing."
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run tests
+        run: |
+          if [ -d test ]; then
+            flutter test
+          else
+            echo "No test/ directory yet — skipping."
+          fi
+
+      - name: Build APK
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30

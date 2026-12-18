@@ -1,0 +1,15 @@
+gradle-wrapper.jar
+/.gradle
+/captures/
+/gradlew
+/gradlew.bat
+/local.properties
+GeneratedPluginRegistrant.java
+
+# Remember to never publicly share your keystore.
+key.properties
+**/*.keystore
+**/*.jks
+
+# Generated in CI from repository secrets.
+app/google-services.json

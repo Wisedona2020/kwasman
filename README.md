@@ -98,3 +98,62 @@ mode is active.
 
 1. Firebase console → Firestore Database → Create database.
 2. `firebase deploy --only firestore:rules`
+
+## Android app
+
+The Android target lives in `android/`. It is built by
+`.github/workflows/android.yml` on every push to `master`; the APK is uploaded
+as the `android-apk` artifact (Actions → run → Artifacts).
+
+There is no Flutter toolchain on the dev phone, so the Android build only ever
+runs on GitHub Actions.
+
+### One-time Firebase setup
+
+1. Firebase console → Project settings → **Add app** → Android.
+2. Android package name: `com.kwasman.links.kwasman_links`
+   (must match `applicationId` in `android/app/build.gradle`).
+3. Download `google-services.json`.
+4. Add the SHA-1 of your signing key (needed for Google Sign-In). Get it with
+   `cd android && ./gradlew signingReport`, or from the Play Console if you
+   already uploaded a build.
+
+### Required repository secrets
+
+Settings → Secrets and variables → Actions.
+
+| Secret | Where it comes from |
+| --- | --- |
+| `FIREBASE_API_KEY` | already set (shared with web) |
+| `FIREBASE_APP_ID` | already set (web app id) |
+| `FIREBASE_ANDROID_APP_ID` | Firebase console → Android app → `mobilesdk_app_id` |
+| `FIREBASE_MESSAGING_SENDER_ID` | already set |
+| `FIREBASE_PROJECT_ID` | already set |
+| `FIREBASE_STORAGE_BUCKET` | already set |
+| `GOOGLE_SERVICES_JSON` | the whole `google-services.json` file, pasted as-is |
+
+Optional — release signing. Without these the APK is signed with the debug key,
+which installs fine for testing but cannot be uploaded to Play:
+
+| Secret | Meaning |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | `base64 -w0 upload-keystore.jks` |
+| `ANDROID_KEY_ALIAS` | key alias inside the keystore |
+| `ANDROID_KEY_PASSWORD` | password for that key |
+| `ANDROID_STORE_PASSWORD` | password for the keystore |
+
+### Installing the APK
+
+Download `android-apk` from the workflow run, then on the phone enable
+"Install unknown apps" for your file manager and open the APK.
+
+### Platform differences
+
+The Dart code is shared. Where behaviour differs it is guarded by `kIsWeb`:
+
+- **Google Sign-In** works on Android only; on web it shows a message telling
+  the user to use email/password.
+- **Location map** embeds the Google Maps iframe on web; on Android it renders
+  a tappable card that opens the Maps app.
+- **Photo picking** uses `image_picker`, which opens the gallery on Android and
+  the file chooser on web.
