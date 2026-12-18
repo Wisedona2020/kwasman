@@ -1,0 +1,110 @@
+name: Deploy to Firebase Hosting
+
+on:
+  push:
+    branches: [master, main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-hosting
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy web
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate firebase_options.dart
+        env:
+          API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID }}
+          PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          AUTH_DOMAIN: ${{ secrets.FIREBASE_AUTH_DOMAIN }}
+          STORAGE_BUCKET: ${{ secrets.FIREBASE_STORAGE_BUCKET }}
+          MEASUREMENT_ID: ${{ secrets.FIREBASE_MEASUREMENT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${API_KEY:-}" ] || [ -z "${APP_ID:-}" ]; then
+            echo "::error::Missing FIREBASE_API_KEY / FIREBASE_APP_ID secrets."
+            exit 1
+          fi
+          mkdir -p lib
+          cat > lib/firebase_options.dart <<'DARTEOF'
+          // Generated in CI from repository secrets. Do not commit.
+          // ignore_for_file: type=lint
+          import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
+          import 'package:flutter/foundation.dart'
+              show defaultTargetPlatform, kIsWeb, TargetPlatform;
+
+          class DefaultFirebaseOptions {
+            static FirebaseOptions get currentPlatform {
+              if (kIsWeb) {
+                return web;
+              }
+              switch (defaultTargetPlatform) {
+                case TargetPlatform.android:
+                case TargetPlatform.iOS:
+                case TargetPlatform.macOS:
+                case TargetPlatform.windows:
+                case TargetPlatform.linux:
+                  throw UnsupportedError(
+                    'This app is configured for web only. Run flutterfire configure '
+                    'to add support for __PLATFORM__. ',
+                  );
+                default:
+                  throw UnsupportedError(
+                    'DefaultFirebaseOptions are not supported for this platform.',
+                  );
+              }
+            }
+
+            static const FirebaseOptions web = FirebaseOptions(
+              apiKey: '${API_KEY}',
+              appId: '${APP_ID}',
+              messagingSenderId: '${MESSAGING_SENDER_ID}',
+              projectId: '${PROJECT_ID}',
+              authDomain: '${AUTH_DOMAIN}',
+              storageBucket: '${STORAGE_BUCKET}',
+              measurementId: '${MEASUREMENT_ID}',
+            );
+          }
+          DARTEOF
+          # The heredoc is quoted so Dart's ${...} interpolation survives intact;
+          # secrets and the platform placeholder are substituted afterwards.
+          sed -i \
+            -e "s|\${API_KEY}|${API_KEY}|g" \
+            -e "s|\${APP_ID}|${APP_ID}|g" \
+            -e "s|\${MESSAGING_SENDER_ID}|${MESSAGING_SENDER_ID}|g" \
+            -e "s|\${PROJECT_ID}|${PROJECT_ID}|g" \
+            -e "s|\${AUTH_DOMAIN}|${AUTH_DOMAIN}|g" \
+            -e "s|\${STORAGE_BUCKET}|${STORAGE_BUCKET}|g" \
+            -e "s|\${MEASUREMENT_ID}|${MEASUREMENT_ID}|g" \
+            -e "s|__PLATFORM__|\${defaultTargetPlatform.name}|g" \
+            lib/firebase_options.dart
+          echo "Generated lib/firebase_options.dart"
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build web
+        run: flutter build web --release
+
+      - name: Deploy to Firebase Hosting
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: kwasman-link
+          channelId: live
