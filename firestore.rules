@@ -33,6 +33,28 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // WhatsApp enquiry taps, one document per tap under
+    // enquiries/<carId>/taps/<autoId>. Shoppers are anonymous, so create is
+    // public; reading the counts is admin-only. Taps are append-only: nobody
+    // may edit or delete them, so the counts cannot be rewritten.
+    match /enquiries/{carId} {
+      allow read: if isAdmin();
+
+      match /taps/{tapId} {
+        allow create: if true;
+        allow read: if isAdmin();
+        allow update, delete: if false;
+      }
+    }
+
+    // Collection-group read for the admin dashboard's tap counts. The query
+    // above reads `taps` across all cars in one round-trip, which Firestore
+    // only permits via a collection-group rule — the nested rule under
+    // /enquiries/{carId}/taps does not cover it.
+    match /{path=**}/taps/{tapId} {
+      allow read: if isAdmin();
+    }
+
     // Deny everything else by default.
     match /{document=**} {
       allow read, write: if false;

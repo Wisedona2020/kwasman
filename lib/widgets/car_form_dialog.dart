@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -38,6 +39,11 @@ class _CarFormDialogState extends State<_CarFormDialog> {
   late final TextEditingController _year;
   late final TextEditingController _mileage;
   late final TextEditingController _whatsapp;
+  late final TextEditingController _make;
+  late final TextEditingController _model;
+  late final TextEditingController _bodyType;
+  late final TextEditingController _transmission;
+  late final TextEditingController _fuel;
   late String _condition;
 
   /// Current photo reference: either a bundled asset path or a Storage URL.
@@ -67,6 +73,11 @@ class _CarFormDialogState extends State<_CarFormDialog> {
     _year = TextEditingController(text: c?.year?.toString() ?? '');
     _mileage = TextEditingController(text: c?.mileage ?? '');
     _whatsapp = TextEditingController(text: c?.whatsappMessage ?? '');
+    _make = TextEditingController(text: c?.make ?? '');
+    _model = TextEditingController(text: c?.model ?? '');
+    _bodyType = TextEditingController(text: c?.bodyType ?? '');
+    _transmission = TextEditingController(text: c?.transmission ?? '');
+    _fuel = TextEditingController(text: c?.fuel ?? '');
     _condition = c?.condition ?? 'Used';
   }
 
@@ -77,6 +88,11 @@ class _CarFormDialogState extends State<_CarFormDialog> {
     _year.dispose();
     _mileage.dispose();
     _whatsapp.dispose();
+    _make.dispose();
+    _model.dispose();
+    _bodyType.dispose();
+    _transmission.dispose();
+    _fuel.dispose();
     super.dispose();
   }
 
@@ -84,6 +100,15 @@ class _CarFormDialogState extends State<_CarFormDialog> {
   /// held in memory and only uploaded when the form is submitted.
   Future<void> _pickPhoto(ImageSource source) async {
     setState(() => _photoError = null);
+    // image_picker has no web implementation: pickImage() throws
+    // UnimplementedError there, which would read as a broken form rather than
+    // a missing feature. Say so instead.
+    if (kIsWeb) {
+      setState(() => _photoError =
+          'Photo upload is not available on the web yet. '
+          'Use the admin app on a phone, or paste an image URL.');
+      return;
+    }
     try {
       final picked = await _picker.pickImage(
         source: source,
@@ -159,6 +184,11 @@ class _CarFormDialogState extends State<_CarFormDialog> {
       year: int.tryParse(_year.text.trim()),
       condition: _condition,
       mileage: _mileage.text.trim().isEmpty ? null : _mileage.text.trim(),
+      make: _optional(_make),
+      model: _optional(_model),
+      bodyType: _optional(_bodyType),
+      transmission: _optional(_transmission),
+      fuel: _optional(_fuel),
     );
 
     Navigator.pop(context, car);
@@ -183,6 +213,14 @@ class _CarFormDialogState extends State<_CarFormDialog> {
                 _photoPicker(),
                 _field(_year, 'Year', keyboard: TextInputType.number),
                 _field(_mileage, 'Mileage', hint: '48,000 km'),
+                // Structured attributes: these are what the search box and
+                // the price/condition filters match against, so filling them
+                // in makes the listing findable.
+                _field(_make, 'Make', hint: 'Toyota'),
+                _field(_model, 'Model', hint: 'Corolla'),
+                _field(_bodyType, 'Body type', hint: 'Sedan'),
+                _field(_transmission, 'Transmission', hint: 'Automatic'),
+                _field(_fuel, 'Fuel', hint: 'Petrol'),
                 _field(_whatsapp, 'WhatsApp message',
                     hint: 'Hello I want ...'),
                 const SizedBox(height: 8),
@@ -310,6 +348,13 @@ class _CarFormDialogState extends State<_CarFormDialog> {
         ],
       ),
     );
+  }
+
+  /// Trimmed text, or null when the admin left the field blank — so an empty
+  /// optional attribute is stored as absent rather than as `''`.
+  static String? _optional(TextEditingController c) {
+    final v = c.text.trim();
+    return v.isEmpty ? null : v;
   }
 
   Widget _field(

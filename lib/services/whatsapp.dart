@@ -1,19 +1,32 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/sample_data.dart';
+import 'enquiry_service.dart';
 
 /// Opens a WhatsApp chat with the business, pre-filled with [message].
 ///
 /// Centralised so the error handling lives in one place instead of being
 /// copy-pasted into every widget that needs a WhatsApp button.
+///
+/// Pass [carId] when the tap came from a listing: the enquiry is logged first
+/// (fire-and-forget) so the owner can see which cars actually generate
+/// interest. Logging never delays or blocks the chat.
 Future<void> openWhatsApp(
   BuildContext context,
   String message, {
   String? number,
+  String? carId,
 }) async {
   final uri = BusinessInfo.whatsappUri(message, number: number);
   final messenger = ScaffoldMessenger.of(context);
+
+  if (carId != null) {
+    // Not awaited: the chat must open immediately.
+    unawaited(EnquiryService().recordTap(carId));
+  }
 
   try {
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);

@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 import '../models/car.dart';
 
 /// Business contact details for Kwasman Links Ventures.
@@ -74,41 +76,42 @@ const List<String> bannerAssets = <String>[
 ///
 /// [whatsappMessage] is pre-filled into the chat so the customer only has to
 /// add details (and optionally share their location) before sending.
-const List<({String icon, String label, String whatsappMessage})> services = <({
-  String icon,
-  String label,
-  String whatsappMessage
-})>[
+///
+/// [icon] is a Material [IconData] rather than an emoji: emoji render
+/// differently on every platform (and as blank boxes on some Android builds),
+/// and screen readers announce them as "car emoji" instead of the service.
+const List<({IconData icon, String label, String whatsappMessage})> services =
+    <({IconData icon, String label, String whatsappMessage})>[
   (
-    icon: '🚗',
+    icon: Icons.directions_car_outlined,
     label: 'Rentals',
     whatsappMessage: 'Hello Kwasman Links Ventures, I want to rent a car.',
   ),
   (
-    icon: '💰',
+    icon: Icons.sell_outlined,
     label: 'Buy & Sell',
     whatsappMessage:
         'Hello Kwasman Links Ventures, I want to buy or sell a car.',
   ),
   (
-    icon: '🔁',
+    icon: Icons.swap_horiz,
     label: 'Swapping',
     whatsappMessage: 'Hello Kwasman Links Ventures, I want to swap my car.',
   ),
   (
-    icon: '🛠',
+    icon: Icons.build_outlined,
     label: 'Diagnosis',
     whatsappMessage:
         'Hello Kwasman Links Ventures, I need a car diagnosis. My location: ',
   ),
   (
-    icon: '🔑',
+    icon: Icons.vpn_key_outlined,
     label: 'Key Replacement',
     whatsappMessage:
         'Hello Kwasman Links Ventures, I need a key replacement. My location: ',
   ),
   (
-    icon: '📄',
+    icon: Icons.description_outlined,
     label: 'DV Plate',
     whatsappMessage: 'Hello Kwasman Links Ventures, I need a DV plate.',
   ),

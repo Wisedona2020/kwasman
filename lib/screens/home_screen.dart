@@ -7,6 +7,7 @@ import '../services/admin_service.dart';
 import '../services/auth_service.dart';
 import '../models/site_settings.dart';
 import '../services/car_repository.dart';
+import '../services/favourites_store.dart';
 import '../services/settings_repository.dart';
 import '../services/whatsapp.dart';
 import '../theme/app_theme.dart';
@@ -14,6 +15,7 @@ import '../widgets/account_button.dart';
 import '../widgets/action_button.dart';
 import '../widgets/banner_carousel.dart';
 import '../widgets/car_card.dart';
+import '../widgets/car_filter_bar.dart';
 import '../widgets/fade_slide_in.dart';
 import '../widgets/location_map.dart';
 import '../widgets/shimmer.dart';
@@ -34,7 +36,12 @@ class _HomeScreenState extends State<HomeScreen> {
   final CarRepository _repository = CarRepository();
   final SettingsRepository _settingsRepository = SettingsRepository();
   final AdminService _adminService = const AdminService();
+  final FavouritesStore _favourites = FavouritesStore();
   String _query = '';
+  CarSort _sort = CarSort.newest;
+  String? _condition;
+  PriceBand? _priceBand;
+  bool _savedOnly = false;
 
   /// Streams are created once here, not inside `build`. Rebuilding a
   /// `StreamBuilder` with a fresh stream tears down and re-establishes the
@@ -49,8 +56,15 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _noMoreCars = false;
 
   @override
+  void initState() {
+    super.initState();
+    _favourites.load();
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
+    _favourites.dispose();
     super.dispose();
   }
 
@@ -70,8 +84,54 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  List<Car> _visibleCars(List<Car> cars) =>
-      cars.where((c) => c.matches(_query)).toList(growable: false);
+  /// Applies the search query, the condition/price chips and the saved-only
+  /// toggle, then orders the result. Filtering happens before sorting so the
+  /// sort never has to consider hidden listings.
+  List<Car> _visibleCars(List<Car> cars) {
+    final filtered = cars.where((c) {
+      if (!c.matches(_query)) return false;
+      if (_condition != null && c.condition != _condition) return false;
+      if (_priceBand != null && !_priceBand!.accepts(c.priceMinor)) {
+        return false;
+      }
+      if (_savedOnly && !_favourites.contains(c.id)) return false;
+      return true;
+    }).toList();
+
+    filtered.sort((a, b) {
+      switch (_sort) {
+        case CarSort.priceLow:
+          // Listings without a numeric price sort last in both directions.
+          return _compareNullable(a.priceMinor, b.priceMinor);
+        case CarSort.priceHigh:
+          return _compareNullable(b.priceMinor, a.priceMinor);
+        case CarSort.name:
+          return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        case CarSort.newest:
+          return _compareNullable(b.year, a.year);
+      }
+    });
+    return filtered;
+  }
+
+  /// Ascending compare that always pushes nulls to the end.
+  static int _compareNullable(int? a, int? b) {
+    if (a == null && b == null) return 0;
+    if (a == null) return 1;
+    if (b == null) return -1;
+    return a.compareTo(b);
+  }
+
+  /// Conditions present in the listings, so the chips never offer a filter
+  /// that matches nothing.
+  List<String> _conditionsIn(List<Car> cars) {
+    final seen = <String>{};
+    for (final c in cars) {
+      if (c.condition.trim().isNotEmpty) seen.add(c.condition);
+    }
+    final list = seen.toList()..sort();
+    return list;
+  }
 
   Future<void> _openAdmin() async {
     await Navigator.of(context).push(
@@ -132,7 +192,22 @@ class _HomeScreenState extends State<HomeScreen> {
                 ...firstPage,
                 ..._moreCars.where((c) => seen.add(c.id)),
               ];
-              return _body(_visibleCars(all), settings, loading: loading);
+              // The shop is showing bundled sample listings rather than live
+              // data. Shoppers deserve to know before they enquire about a car
+              // that may no longer be in stock.
+              final showingSamples = snap.hasError ||
+                  (snap.hasData && snap.data!.isEmpty) ||
+                  _repository.usingFallback;
+              return ListenableBuilder(
+                listenable: _favourites,
+                builder: (context, _) => _body(
+                  _visibleCars(all),
+                  settings,
+                  all: all,
+                  loading: loading,
+                  showingSamples: showingSamples,
+                ),
+              );
             },
           );
         },
@@ -140,24 +215,43 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _body(List<Car> cars, SiteSettings settings, {bool loading = false}) {
+  Widget _body(
+    List<Car> cars,
+    SiteSettings settings, {
+    required List<Car> all,
+    bool loading = false,
+    bool showingSamples = false,
+  }) {
     return ListView(
         padding: EdgeInsets.zero,
         children: [
           const BannerCarousel(assets: bannerAssets),
+          if (showingSamples) _sampleDataNotice(),
           _searchField(),
           _sectionTitle('Featured Cars'),
+          CarFilterBar(
+            sort: _sort,
+            condition: _condition,
+            priceBand: _priceBand,
+            conditions: _conditionsIn(all),
+            onSortChanged: (v) => setState(() => _sort = v),
+            onConditionChanged: (v) => setState(() => _condition = v),
+            onPriceBandChanged: (v) => setState(() => _priceBand = v),
+          ),
+          if (_favourites.count > 0) _savedOnlyToggle(),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 15),
             child: loading
                 ? const CarListSkeleton()
                 : cars.isEmpty
-                ? const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 24),
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
                     child: Center(
                       child: Text(
-                        'No vehicles match your search.',
-                        style: TextStyle(color: AppColors.textMuted),
+                        _savedOnly
+                            ? 'No saved vehicles match your search.'
+                            : 'No vehicles match your search.',
+                        style: const TextStyle(color: AppColors.textMuted),
                       ),
                     ),
                   )
@@ -167,7 +261,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         FadeSlideIn(
                           key: ValueKey(cars[i].id),
                           index: i,
-                          child: CarCard(car: cars[i]),
+                          child: CarCard(
+                            car: cars[i],
+                            favourites: _favourites,
+                            whatsappNumber: settings.whatsappNumber,
+                          ),
                         ),
                     ],
                   ),
@@ -201,6 +299,57 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 24),
         ],
       );
+  }
+
+  /// "Saved only" switch, shown once the shopper has saved at least one car.
+  Widget _savedOnlyToggle() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(15, 0, 15, 4),
+      child: Row(
+        children: [
+          const Icon(Icons.favorite, size: 16, color: Colors.redAccent),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              'Saved cars (${_favourites.count})',
+              style: const TextStyle(color: AppColors.textPrimary),
+            ),
+          ),
+          Switch(
+            value: _savedOnly,
+            onChanged: (v) => setState(() => _savedOnly = v),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Shown when the listings on screen are bundled samples rather than live
+  /// Firestore data, so a shopper does not enquire about a car that may have
+  /// been sold. Deliberately understated — the shop still works offline.
+  Widget _sampleDataNotice() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(15, 10, 15, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.textFaint.withOpacity(0.4)),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.cloud_off, size: 18, color: AppColors.textMuted),
+          SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Showing sample listings — live stock is unavailable right now. '
+              'Message us on WhatsApp to confirm availability.',
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _searchField() {

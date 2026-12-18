@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import '../data/sample_data.dart';
 import '../models/car.dart';
@@ -11,7 +12,7 @@ import '../models/car.dart';
 /// not configured, offline, emulator down) the repository falls back to an
 /// in-memory list seeded with [sampleCars] so the app stays usable. The
 /// [usingFallback] flag lets the admin UI warn that edits are not persisted.
-class CarRepository {
+class CarRepository extends ChangeNotifier {
   CarRepository({FirebaseFirestore? firestore})
       : _firestore = firestore ?? FirebaseFirestore.instance;
 
@@ -28,7 +29,19 @@ class CarRepository {
   final List<Car> _memory = List<Car>.of(sampleCars);
 
   bool _fallback = false;
+
+  /// True when the last operation could not reach Firestore and the app is
+  /// serving the in-memory [sampleCars] mirror instead. The admin UI watches
+  /// this to warn that edits will not be saved.
   bool get usingFallback => _fallback;
+
+  /// Sets [_fallback] and notifies listeners only when it actually changes,
+  /// so a stream that keeps erroring does not rebuild the UI on every event.
+  void _setFallback(bool value) {
+    if (_fallback == value) return;
+    _fallback = value;
+    notifyListeners();
+  }
 
   CollectionReference<Map<String, dynamic>> get _col =>
       _firestore.collection(collection);
@@ -50,7 +63,7 @@ class CarRepository {
         .limit(pageSize)
         .snapshots()
         .map((snap) {
-          _fallback = false;
+          _setFallback(false);
           final cars = snap.docs.map((d) {
             final data = d.data();
             // Trust the document id over a stale `id` field.
@@ -64,7 +77,7 @@ class CarRepository {
         .transform(
           StreamTransformer<List<Car>, List<Car>>.fromHandlers(
             handleError: (Object e, StackTrace s, EventSink<List<Car>> sink) {
-              _fallback = true;
+              _setFallback(true);
               sink.add(List<Car>.unmodifiable(_memory));
             },
           ),
@@ -83,14 +96,14 @@ class CarRepository {
           .startAfter([afterName])
           .limit(pageSize)
           .get();
-      _fallback = false;
+      _setFallback(false);
       final cars = snap.docs
           .map((d) => Car.fromMap({...d.data(), 'id': d.id}))
           .toList();
       cars.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
       return cars;
     } catch (_) {
-      _fallback = true;
+      _setFallback(true);
       return const <Car>[];
     }
   }
@@ -98,14 +111,14 @@ class CarRepository {
   Future<List<Car>> fetchCars() async {
     try {
       final snap = await _col.orderBy('name').limit(pageSize).get();
-      _fallback = false;
+      _setFallback(false);
       final cars = snap.docs
           .map((d) => Car.fromMap({...d.data(), 'id': d.id}))
           .toList();
       cars.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
       return cars;
     } catch (_) {
-      _fallback = true;
+      _setFallback(true);
       return List<Car>.unmodifiable(_memory);
     }
   }
@@ -113,10 +126,10 @@ class CarRepository {
   Future<void> addCar(Car car) async {
     try {
       await _col.doc(car.id).set(car.toMap());
-      _fallback = false;
+      _setFallback(false);
       _invalidate();
     } catch (_) {
-      _fallback = true;
+      _setFallback(true);
       _memory.add(car);
     }
   }
@@ -124,10 +137,10 @@ class CarRepository {
   Future<void> updateCar(Car car) async {
     try {
       await _col.doc(car.id).set(car.toMap(), SetOptions(merge: true));
-      _fallback = false;
+      _setFallback(false);
       _invalidate();
     } catch (_) {
-      _fallback = true;
+      _setFallback(true);
       final i = _memory.indexWhere((c) => c.id == car.id);
       if (i >= 0) _memory[i] = car;
     }
@@ -136,10 +149,10 @@ class CarRepository {
   Future<void> deleteCar(String id) async {
     try {
       await _col.doc(id).delete();
-      _fallback = false;
+      _setFallback(false);
       _invalidate();
     } catch (_) {
-      _fallback = true;
+      _setFallback(true);
       _memory.removeWhere((c) => c.id == id);
     }
   }

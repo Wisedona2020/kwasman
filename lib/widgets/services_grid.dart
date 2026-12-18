@@ -28,35 +28,39 @@ class ServicesGrid extends StatelessWidget {
       ),
       itemBuilder: (context, i) {
         final s = services[i];
-        return Material(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(10),
-          child: InkWell(
+        return Semantics(
+          button: true,
+          label: '${s.label}. Chat on WhatsApp.',
+          child: Material(
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(10),
-            onTap: () => openWhatsApp(
-              context,
-              s.whatsappMessage,
-              number: whatsappNumber,
-            ),
-            child: Container(
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(s.icon, style: const TextStyle(fontSize: 22)),
-                  const SizedBox(height: 4),
-                  Text(
-                    s.label,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 13,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => openWhatsApp(
+                context,
+                s.whatsappMessage,
+                number: whatsappNumber,
+              ),
+              child: Container(
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(s.icon, size: 22, color: AppColors.brand),
+                    const SizedBox(height: 4),
+                    Text(
+                      s.label,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 13,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

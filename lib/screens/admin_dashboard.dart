@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/car.dart';
 import '../models/site_settings.dart';
 import '../services/car_repository.dart';
+import '../services/enquiry_service.dart';
 import '../services/photo_storage.dart';
 import '../services/settings_repository.dart';
 import '../theme/app_theme.dart';
@@ -24,12 +25,24 @@ class AdminDashboard extends StatefulWidget {
 class _AdminDashboardState extends State<AdminDashboard> {
   final _storage = PhotoStorage();
   final _settingsRepository = SettingsRepository();
+  final _enquiries = EnquiryService();
   late Future<List<Car>> _future;
+
+  /// WhatsApp taps per car id. Empty until loaded, and empty on failure —
+  /// the counts are a nice-to-have, never a reason to block the list.
+  Map<String, int> _taps = const <String, int>{};
 
   @override
   void initState() {
     super.initState();
     _reload();
+    _loadTaps();
+  }
+
+  Future<void> _loadTaps() async {
+    final counts = await _enquiries.tapCounts();
+    if (!mounted) return;
+    setState(() => _taps = counts);
   }
 
   void _reload() => setState(() => _future = widget.repository.fetchCars());
@@ -129,29 +142,64 @@ class _AdminDashboardState extends State<AdminDashboard> {
         icon: const Icon(Icons.add),
         label: const Text('Add car'),
       ),
-      body: FutureBuilder<List<Car>>(
-        future: _future,
-        builder: (context, snap) {
-          if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snap.hasError) {
-            return _message('Could not load listings.\n${snap.error}');
-          }
-          final cars = snap.data ?? const <Car>[];
-          if (cars.isEmpty) {
-            return _message('No listings yet. Tap "Add car" to create one.');
-          }
-          return ListView.separated(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
-            itemCount: cars.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 10),
-            itemBuilder: (context, i) => _row(cars[i]),
-          );
-        },
+      body: ListenableBuilder(
+        listenable: widget.repository,
+        builder: (context, _) => Column(
+          children: [
+            if (widget.repository.usingFallback) _offlineBanner(),
+            Expanded(
+              child: FutureBuilder<List<Car>>(
+                future: _future,
+                builder: (context, snap) {
+                  if (snap.connectionState == ConnectionState.waiting) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (snap.hasError) {
+                    return _message(
+                      'Could not load listings.\n${snap.error}',
+                    );
+                  }
+                  final cars = snap.data ?? const <Car>[];
+                  if (cars.isEmpty) {
+                    return _message(
+                      'No listings yet. Tap "Add car" to create one.',
+                    );
+                  }
+                  return ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
+                    itemCount: cars.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (context, i) => _row(cars[i]),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
+
+  /// Shown when Firestore is unreachable and the repository is serving the
+  /// in-memory sample mirror. Without this the admin would add a car, see it
+  /// appear, and lose it on the next reload with no explanation.
+  Widget _offlineBanner() => Container(
+        width: double.infinity,
+        color: Colors.orange.shade900,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: const Row(
+          children: [
+            Icon(Icons.cloud_off, size: 18, color: Colors.white),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Offline: changes are not being saved to the server.',
+                style: TextStyle(color: Colors.white, fontSize: 13),
+              ),
+            ),
+          ],
+        ),
+      );
 
   Widget _message(String text) => Center(
         child: Padding(
@@ -199,6 +247,27 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   car.price,
                   style: const TextStyle(color: AppColors.textMuted),
                 ),
+                if ((_taps[car.id] ?? 0) > 0) ...[
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.chat_bubble_outline,
+                        size: 12,
+                        color: AppColors.textFaint,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${_taps[car.id]} WhatsApp '
+                        '${_taps[car.id] == 1 ? 'enquiry' : 'enquiries'}',
+                        style: const TextStyle(
+                          color: AppColors.textFaint,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

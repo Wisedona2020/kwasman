@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:google_sign_in/google_sign_in.dart';
 
 /// Thin wrapper over FirebaseAuth + Google Sign-In.
@@ -38,6 +39,15 @@ class AuthService {
 
   Future<UserCredential> signInWithGoogle() {
     return _guard(() async {
+      // google_sign_in 6.x has no web implementation: calling signIn() on web
+      // throws UnimplementedError, which would surface as a generic "Something
+      // went wrong." in the dialog. Fail with a message the user can act on.
+      if (kIsWeb) {
+        throw const AuthException(
+          'Google sign-in is not available on the web yet. '
+          'Use your email and password instead.',
+        );
+      }
       final googleUser = await _googleSignIn.signIn();
       if (googleUser == null) {
         // User dismissed the account picker — not an error, but we must not
@@ -58,7 +68,9 @@ class AuthService {
     await _guard(() async {
       // Sign out of Google too, otherwise the next Google sign-in silently
       // reuses the cached account and the user can never switch accounts.
-      if (await _googleSignIn.isSignedIn()) {
+      // Skipped on web, where the plugin is unimplemented and would throw —
+      // which would leave the user signed in to Firebase as well.
+      if (!kIsWeb && await _googleSignIn.isSignedIn()) {
         await _googleSignIn.signOut();
       }
       await _auth.signOut();

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../data/sample_data.dart';
 import '../models/car.dart';
+import '../services/favourites_store.dart';
+import '../services/share_service.dart';
 import '../services/whatsapp.dart';
 import '../theme/app_theme.dart';
 import 'action_button.dart';
@@ -9,9 +11,20 @@ import 'car_image.dart';
 
 /// A single vehicle listing with "View Details" and WhatsApp actions.
 class CarCard extends StatelessWidget {
-  const CarCard({super.key, required this.car});
+  const CarCard({
+    super.key,
+    required this.car,
+    this.favourites,
+    this.whatsappNumber,
+  });
 
   final Car car;
+
+  /// When supplied, a heart button lets the shopper save this listing.
+  final FavouritesStore? favourites;
+
+  /// Admin-configured WhatsApp number; falls back to the built-in default.
+  final String? whatsappNumber;
 
   @override
   Widget build(BuildContext context) {
@@ -25,13 +38,31 @@ class CarCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: CarImage(
-              car: car,
-              height: 140,
-              width: double.infinity,
-            ),
+          Stack(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: CarImage(
+                  car: car,
+                  height: 140,
+                  width: double.infinity,
+                ),
+              ),
+              Positioned(
+                top: 4,
+                right: 4,
+                child: Row(
+                  children: [
+                    _ShareButton(car: car, whatsappNumber: whatsappNumber),
+                    if (favourites != null)
+                      _FavouriteButton(
+                        store: favourites!,
+                        car: car,
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           Text(
@@ -59,7 +90,12 @@ class CarCard extends StatelessWidget {
             label: 'Chat on WhatsApp',
             color: AppColors.whatsapp,
             icon: Icons.chat_bubble_outline,
-            onPressed: () => openWhatsApp(context, car.whatsappMessage),
+            onPressed: () => openWhatsApp(
+              context,
+              car.whatsappMessage,
+              number: whatsappNumber,
+              carId: car.id,
+            ),
           ),
         ],
       ),
@@ -74,20 +110,28 @@ class CarCard extends StatelessWidget {
           car.name,
           style: const TextStyle(color: AppColors.textPrimary),
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _detailRow('Price', car.price),
-            if (car.year != null) _detailRow('Year', '${car.year}'),
-            _detailRow('Condition', car.condition),
-            if (car.mileage != null) _detailRow('Mileage', car.mileage!),
-            const SizedBox(height: 12),
-            Text(
-              'Contact ${BusinessInfo.phonePrimary} for full details.',
-              style: const TextStyle(color: AppColors.textMuted),
-            ),
-          ],
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _detailRow('Price', car.price),
+              if (car.year != null) _detailRow('Year', '${car.year}'),
+              _detailRow('Condition', car.condition),
+              if (car.mileage != null) _detailRow('Mileage', car.mileage!),
+              if (car.make != null) _detailRow('Make', car.make!),
+              if (car.model != null) _detailRow('Model', car.model!),
+              if (car.bodyType != null) _detailRow('Body', car.bodyType!),
+              if (car.transmission != null)
+                _detailRow('Gearbox', car.transmission!),
+              if (car.fuel != null) _detailRow('Fuel', car.fuel!),
+              const SizedBox(height: 12),
+              Text(
+                'Contact ${BusinessInfo.phonePrimary} for full details.',
+                style: const TextStyle(color: AppColors.textMuted),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -120,6 +164,85 @@ class CarCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Share button overlaid on the listing photo.
+class _ShareButton extends StatelessWidget {
+  const _ShareButton({required this.car, this.whatsappNumber});
+
+  final Car car;
+  final String? whatsappNumber;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Share ${car.name}',
+      child: Material(
+        color: Colors.black38,
+        shape: const CircleBorder(),
+        child: IconButton(
+          iconSize: 20,
+          visualDensity: VisualDensity.compact,
+          tooltip: 'Share this car',
+          icon: const Icon(Icons.share, color: Colors.white),
+          onPressed: () => shareCar(context, car, number: whatsappNumber),
+        ),
+      ),
+    );
+  }
+}
+
+/// Heart toggle overlaid on the listing photo.
+class _FavouriteButton extends StatelessWidget {
+  const _FavouriteButton({required this.store, required this.car});
+
+  final FavouritesStore store;
+  final Car car;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final saved = store.contains(car.id);
+        return Semantics(
+          button: true,
+          toggled: saved,
+          label: saved
+              ? 'Remove ${car.name} from saved'
+              : 'Save ${car.name}',
+          child: Material(
+            color: Colors.black38,
+            shape: const CircleBorder(),
+            child: IconButton(
+              iconSize: 20,
+              visualDensity: VisualDensity.compact,
+              tooltip: saved ? 'Remove from saved' : 'Save this car',
+              icon: Icon(
+                saved ? Icons.favorite : Icons.favorite_border,
+                color: saved ? Colors.redAccent : Colors.white,
+              ),
+              onPressed: () async {
+                final nowSaved = await store.toggle(car.id);
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    duration: const Duration(seconds: 2),
+                    content: Text(
+                      nowSaved
+                          ? 'Saved ${car.name}'
+                          : 'Removed ${car.name} from saved',
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+      },
     );
   }
 }
