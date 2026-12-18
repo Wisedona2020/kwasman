@@ -6,7 +6,10 @@ import '../theme/app_theme.dart';
 
 /// Two-column grid of service tiles.
 class ServicesGrid extends StatelessWidget {
-  const ServicesGrid({super.key});
+  const ServicesGrid({super.key, this.whatsappNumber});
+
+  /// Admin-configured WhatsApp number; falls back to the built-in default.
+  final String? whatsappNumber;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +33,11 @@ class ServicesGrid extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           child: InkWell(
             borderRadius: BorderRadius.circular(10),
-            onTap: () => openWhatsApp(context, s.whatsappMessage),
+            onTap: () => openWhatsApp(
+              context,
+              s.whatsappMessage,
+              number: whatsappNumber,
+            ),
             child: Container(
               alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(horizontal: 8),

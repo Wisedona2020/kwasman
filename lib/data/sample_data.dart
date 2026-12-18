@@ -8,11 +8,21 @@ class BusinessInfo {
   static const String address = 'Awoshie, Nii Bortey Junction';
 
   /// International format, digits only — required by wa.me links.
+  ///
+  /// This is the built-in default. The admin dashboard can override it at
+  /// runtime via `settings/contact`; see [whatsappUri].
   static const String whatsappNumber = '233244244216';
 
-  static Uri whatsappUri(String message) => Uri.parse(
-        'https://wa.me/$whatsappNumber?text=${Uri.encodeComponent(message)}',
-      );
+  /// Builds a wa.me link. Pass [number] to use the admin-configured number;
+  /// falls back to the built-in default when null or blank.
+  static Uri whatsappUri(String message, {String? number}) {
+    final n = (number == null || number.trim().isEmpty)
+        ? whatsappNumber
+        : number.trim();
+    return Uri.parse(
+      'https://wa.me/$n?text=${Uri.encodeComponent(message)}',
+    );
+  }
 
   /// Google Maps search for the shop address. Uses the official maps.google.com
   /// URL scheme so it opens the Maps app on mobile and Maps in the browser

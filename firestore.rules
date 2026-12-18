@@ -26,6 +26,13 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    // Editable business links (WhatsApp number, social media URLs).
+    // Publicly readable so the shop can render them; admin-only writes.
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     // Deny everything else by default.
     match /{document=**} {
       allow read, write: if false;

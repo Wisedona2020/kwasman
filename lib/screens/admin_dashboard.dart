@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../models/car.dart';
+import '../models/site_settings.dart';
 import '../services/car_repository.dart';
 import '../services/photo_storage.dart';
+import '../services/settings_repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/car_form_dialog.dart';
 import '../widgets/car_image.dart';
+import '../widgets/settings_dialog.dart';
 
 /// Admin-only screen for managing vehicle listings (create / read / update /
 /// delete). Access is gated by [AdminService] before this screen is pushed.
@@ -20,6 +23,7 @@ class AdminDashboard extends StatefulWidget {
 
 class _AdminDashboardState extends State<AdminDashboard> {
   final _storage = PhotoStorage();
+  final _settingsRepository = SettingsRepository();
   late Future<List<Car>> _future;
 
   @override
@@ -77,6 +81,26 @@ class _AdminDashboardState extends State<AdminDashboard> {
     _toast('Deleted "${car.name}".');
   }
 
+  Future<void> _editSettings() async {
+    SiteSettings current;
+    try {
+      current = await _settingsRepository.fetchSettings();
+    } catch (_) {
+      current = SiteSettings.empty;
+    }
+    if (!mounted) return;
+    final updated = await showSettingsDialog(context, initial: current);
+    if (updated == null) return;
+    try {
+      await _settingsRepository.saveSettings(updated);
+      if (!mounted) return;
+      _toast('Business links updated.');
+    } catch (e) {
+      if (!mounted) return;
+      _toast('Could not save links: $e');
+    }
+  }
+
   void _toast(String message) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
@@ -90,6 +114,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
           'Manage Listings',
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
         ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.link),
+            tooltip: 'Edit business links',
+            onPressed: _editSettings,
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _create,

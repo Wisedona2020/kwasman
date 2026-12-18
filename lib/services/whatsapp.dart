@@ -7,8 +7,12 @@ import '../data/sample_data.dart';
 ///
 /// Centralised so the error handling lives in one place instead of being
 /// copy-pasted into every widget that needs a WhatsApp button.
-Future<void> openWhatsApp(BuildContext context, String message) async {
-  final uri = BusinessInfo.whatsappUri(message);
+Future<void> openWhatsApp(
+  BuildContext context,
+  String message, {
+  String? number,
+}) async {
+  final uri = BusinessInfo.whatsappUri(message, number: number);
   final messenger = ScaffoldMessenger.of(context);
 
   try {

@@ -5,7 +5,9 @@ import '../data/sample_data.dart';
 import '../models/car.dart';
 import '../services/admin_service.dart';
 import '../services/auth_service.dart';
+import '../models/site_settings.dart';
 import '../services/car_repository.dart';
+import '../services/settings_repository.dart';
 import '../services/whatsapp.dart';
 import '../theme/app_theme.dart';
 import '../widgets/account_button.dart';
@@ -14,6 +16,7 @@ import '../widgets/banner_carousel.dart';
 import '../widgets/car_card.dart';
 import '../widgets/location_map.dart';
 import '../widgets/services_grid.dart';
+import '../widgets/social_links.dart';
 import 'admin_dashboard.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -27,6 +30,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _searchController = TextEditingController();
   final AuthService _authService = AuthService();
   final CarRepository _repository = CarRepository();
+  final SettingsRepository _settingsRepository = SettingsRepository();
   final AdminService _adminService = const AdminService();
   String _query = '';
 
@@ -78,19 +82,25 @@ class _HomeScreenState extends State<HomeScreen> {
           AccountButton(authService: _authService),
         ],
       ),
-      body: StreamBuilder<List<Car>>(
-        stream: _repository.watchCars(),
-        builder: (context, snap) {
-          // Fall back to the bundled sample data while Firestore loads or if
-          // it is unavailable, so the shop is never blank.
-          final all = snap.data ?? sampleCars;
-          return _body(_visibleCars(all));
+      body: StreamBuilder<SiteSettings>(
+        stream: _settingsRepository.watchSettings(),
+        builder: (context, settingsSnap) {
+          final settings = settingsSnap.data ?? SiteSettings.empty;
+          return StreamBuilder<List<Car>>(
+            stream: _repository.watchCars(),
+            builder: (context, snap) {
+              // Fall back to the bundled sample data while Firestore loads or
+              // if it is unavailable, so the shop is never blank.
+              final all = snap.data ?? sampleCars;
+              return _body(_visibleCars(all), settings);
+            },
+          );
         },
       ),
     );
   }
 
-  Widget _body(List<Car> cars) {
+  Widget _body(List<Car> cars, SiteSettings settings) {
     return ListView(
         padding: EdgeInsets.zero,
         children: [
@@ -114,12 +124,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
           ),
           _sectionTitle('Our Services'),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 15),
-            child: ServicesGrid(),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 15),
+            child: ServicesGrid(whatsappNumber: settings.whatsappNumber),
           ),
           _sectionTitle('Contact'),
-          _contactSection(),
+          _contactSection(settings),
           const SizedBox(height: 24),
         ],
       );
@@ -173,7 +183,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _contactSection() {
+  Widget _contactSection(SiteSettings settings) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 15),
       child: Column(
@@ -201,8 +211,11 @@ class _HomeScreenState extends State<HomeScreen> {
             label: 'Chat Business on WhatsApp',
             color: AppColors.whatsapp,
             icon: Icons.chat_bubble_outline,
-            onPressed: () =>
-                openWhatsApp(context, 'Hello Kwasman Links Ventures'),
+            onPressed: () => openWhatsApp(
+              context,
+              'Hello Kwasman Links Ventures',
+              number: settings.whatsappNumber,
+            ),
           ),
           const SizedBox(height: 10),
           ActionButton(
@@ -211,6 +224,8 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: Icons.location_on_outlined,
             onPressed: () => openBusinessLocation(context),
           ),
+          const SizedBox(height: 14),
+          SocialLinks(settings: settings),
         ],
       ),
     );
