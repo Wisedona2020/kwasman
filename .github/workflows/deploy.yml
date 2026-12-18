@@ -98,6 +98,29 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      # Fail fast with a clear message if the service account belongs to a
+      # different project than the one we deploy to. Without this the deploy
+      # step fails with an opaque 403 PERMISSION_DENIED.
+      - name: Verify service account matches deploy target
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          if [ -z "${FIREBASE_SERVICE_ACCOUNT:-}" ]; then
+            echo "::error::FIREBASE_SERVICE_ACCOUNT secret is not set."
+            exit 1
+          fi
+          SA_PROJECT=$(printf '%s' "$FIREBASE_SERVICE_ACCOUNT" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin).get("project_id",""))')
+          TARGET_PROJECT=$(python3 -c 'import json; print(json.load(open(".firebaserc"))["projects"]["default"])')
+          echo "Service account project: $SA_PROJECT"
+          echo "Deploy target project:   $TARGET_PROJECT"
+          if [ "$SA_PROJECT" != "$TARGET_PROJECT" ]; then
+            echo "::error::Service account is for '$SA_PROJECT' but deploy targets '$TARGET_PROJECT'."
+            echo "::error::Replace the FIREBASE_SERVICE_ACCOUNT secret with a key from '$TARGET_PROJECT'."
+            exit 1
+          fi
+
       - name: Build web
         run: flutter build web --release
 
@@ -106,7 +129,6 @@ jobs:
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          # kwasman-link is not accessible from this account; .firebaserc
-          # points at wisedona-delivery. Keep these in sync.
-          projectId: wisedona-delivery
+          # Must match .firebaserc. Keep these in sync.
+          projectId: kwasman-link
           channelId: live
