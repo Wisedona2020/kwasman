@@ -13,8 +13,7 @@ class AdminService {
   /// Must mirror the allowlist in `firestore.rules` — that file is the real
   /// security boundary, this one only hides the UI.
   static const Set<String> adminEmails = <String>{
-    // TODO: replace with the owner's real Google account, then redeploy rules.
-    'REPLACE_WITH_OWNER_GOOGLE_ACCOUNT@gmail.com',
+    'kwasmanapparel@gmail.com',
   };
 
   /// True while the allowlist still holds the unedited placeholder, which means
