@@ -112,7 +112,7 @@ class _CarFormDialogState extends State<_CarFormDialog> {
                     hint: 'Hello I want ...'),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
-                  value: _condition,
+                  initialValue: _condition,
                   dropdownColor: AppColors.surface,
                   decoration: const InputDecoration(labelText: 'Condition'),
                   items: [

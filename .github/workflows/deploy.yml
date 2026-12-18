@@ -106,5 +106,7 @@ jobs:
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          projectId: kwasman-link
+          # kwasman-link is not accessible from this account; .firebaserc
+          # points at wisedona-delivery. Keep these in sync.
+          projectId: wisedona-delivery
           channelId: live

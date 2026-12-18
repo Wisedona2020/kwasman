@@ -26,7 +26,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _searchController = TextEditingController();
   final AuthService _authService = AuthService();
   final CarRepository _repository = CarRepository();
-  const AdminService _adminService = AdminService();
+  final AdminService _adminService = const AdminService();
   String _query = '';
 
   @override
