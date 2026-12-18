@@ -39,10 +39,14 @@ class CarRepository {
       }).toList();
       cars.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
       return cars;
-    }).handleError((Object e) {
-      // Firestore unavailable — serve the in-memory copy instead of erroring.
-      _fallback = true;
-    });
+    }).transform(
+      StreamTransformer<List<Car>, List<Car>>.fromHandlers(
+        handleError: (Object e, StackTrace s, EventSink<List<Car>> sink) {
+          _fallback = true;
+          sink.add(List<Car>.unmodifiable(_memory));
+        },
+      ),
+    );
   }
 
   Future<List<Car>> fetchCars() async {

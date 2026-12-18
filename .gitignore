@@ -30,6 +30,10 @@ web/firebase-config.js
 *.keystore
 *.jks
 
+# Python helper scripts / bytecode (set_secrets.py is a local admin tool)
+__pycache__/
+*.pyc
+
 # OS
 .DS_Store
 Thumbs.db

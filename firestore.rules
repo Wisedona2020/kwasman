@@ -9,10 +9,15 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // NOTE: the placeholder 'admin@kwasman-link.firebaseapp.com' was removed —
+    // that domain cannot receive mail, so no real account could ever match it
+    // and every write would be denied. Replace the entry below with the shop
+    // owner's real Google account, and mirror it in AdminService.adminEmails.
     function isAdmin() {
       return request.auth != null
+        && request.auth.token.email_verified == true
         && request.auth.token.email in [
-             'admin@kwasman-link.firebaseapp.com'
+             'REPLACE_WITH_OWNER_GOOGLE_ACCOUNT@gmail.com'
            ];
     }
 

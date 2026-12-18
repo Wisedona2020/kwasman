@@ -76,6 +76,16 @@ the dashboard, where listings can be created, edited and deleted.
 
 To make someone an admin, add their email to **both** files and redeploy.
 
+> **Not configured yet.** Both files ship with the placeholder
+> `REPLACE_WITH_OWNER_GOOGLE_ACCOUNT@gmail.com`. While it is in place nobody is
+> an admin — `AdminService.isUnconfigured` is true and `isAdmin()` always
+> returns false, so the shield icon never appears. Replace the placeholder in
+> both files with the owner's real Google account and run
+> `firebase deploy --only firestore:rules`.
+>
+> The rules also require `email_verified == true`, so an unverified sign-up
+> cannot claim admin.
+
 ### Data storage
 
 Listings live in the Firestore `cars` collection. If Firestore is unreachable
