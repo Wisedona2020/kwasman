@@ -1,0 +1,39 @@
+rules_version = '2';
+
+// Firebase Storage security rules for Kwasman Links Ventures.
+//
+// Vehicle photos are world-readable (the shop is public) but only allowlisted
+// admin accounts may upload or delete them. The email list here MUST mirror
+// AdminService.adminEmails in lib/services/admin_service.dart and the
+// isAdmin() function in firestore.rules — the client check is UX, this is the
+// actual security boundary.
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in [
+             'kwasmanapparel@gmail.com'
+           ];
+    }
+
+    // Only images, capped at 5 MB — matches PhotoStorage.maxBytes.
+    function isValidImage() {
+      return request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+    }
+
+    // cars/<carId>/<timestamp>.<ext>
+    match /cars/{carId}/{fileName} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidImage();
+      allow delete: if isAdmin();
+    }
+
+    // Deny everything else by default.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

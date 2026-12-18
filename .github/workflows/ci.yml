@@ -106,6 +106,8 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      # Formatting is advisory: it reports drift but does not fail the build,
+      # so a stray space never blocks a deploy.
       - name: Verify formatting
         run: dart format --output=none --set-exit-if-changed lib
         continue-on-error: true

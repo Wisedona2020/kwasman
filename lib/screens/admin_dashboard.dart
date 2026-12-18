@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../models/car.dart';
 import '../services/car_repository.dart';
+import '../services/photo_storage.dart';
 import '../theme/app_theme.dart';
 import '../widgets/car_form_dialog.dart';
+import '../widgets/car_image.dart';
 
 /// Admin-only screen for managing vehicle listings (create / read / update /
 /// delete). Access is gated by [AdminService] before this screen is pushed.
@@ -17,6 +19,7 @@ class AdminDashboard extends StatefulWidget {
 }
 
 class _AdminDashboardState extends State<AdminDashboard> {
+  final _storage = PhotoStorage();
   late Future<List<Car>> _future;
 
   @override
@@ -66,6 +69,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
     if (confirmed != true) return;
     await widget.repository.deleteCar(car.id);
+    // Sweep the listing's photos so storage does not accumulate orphans.
+    // Best-effort: a failure here must not undo the delete.
+    await _storage.deleteCarPhotos(car.id);
     if (!mounted) return;
     _reload();
     _toast('Deleted "${car.name}".');
@@ -138,18 +144,11 @@ class _AdminDashboardState extends State<AdminDashboard> {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
-            child: Image.asset(
-              car.imageAsset,
+            child: CarImage(
+              car: car,
               width: 64,
               height: 48,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
-                width: 64,
-                height: 48,
-                color: AppColors.background,
-                child: const Icon(Icons.directions_car,
-                    color: AppColors.textFaint),
-              ),
+              iconSize: 24,
             ),
           ),
           const SizedBox(width: 12),

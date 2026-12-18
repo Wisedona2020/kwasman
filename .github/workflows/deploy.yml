@@ -121,6 +121,19 @@ jobs:
             exit 1
           fi
 
+      # Gate the deploy on the same checks CI runs, so a broken build cannot
+      # reach production even if the CI workflow was skipped.
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run tests
+        run: |
+          if [ -d test ]; then
+            flutter test
+          else
+            echo "No test/ directory yet — skipping."
+          fi
+
       - name: Build web
         run: flutter build web --release
 

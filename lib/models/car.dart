@@ -23,6 +23,11 @@ class Car {
   final String condition;
   final String? mileage;
 
+  /// True when [imageAsset] is an http(s) URL (a photo uploaded to Firebase
+  /// Storage) rather than a path into the bundled `assets/` folder.
+  bool get hasRemoteImage =>
+      imageAsset.startsWith('http://') || imageAsset.startsWith('https://');
+
   /// Everything a search query is matched against, lower-cased once.
   String get _haystack => [
         name,

@@ -1,8 +1,13 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../models/car.dart';
 import '../services/car_repository.dart';
+import '../services/photo_storage.dart';
 import '../theme/app_theme.dart';
+import 'car_image.dart';
 
 /// Shows a create/edit form. Returns the resulting [Car], or null if the user
 /// cancelled. When [existing] is supplied the form is pre-filled and the id is
@@ -25,14 +30,26 @@ class _CarFormDialog extends StatefulWidget {
 
 class _CarFormDialogState extends State<_CarFormDialog> {
   final _formKey = GlobalKey<FormState>();
+  final _picker = ImagePicker();
+  final _storage = PhotoStorage();
 
   late final TextEditingController _name;
   late final TextEditingController _price;
-  late final TextEditingController _imageAsset;
   late final TextEditingController _year;
   late final TextEditingController _mileage;
   late final TextEditingController _whatsapp;
   late String _condition;
+
+  /// Current photo reference: either a bundled asset path or a Storage URL.
+  late String _imageAsset;
+
+  /// Bytes of a photo the admin just picked, held until the listing is saved.
+  /// Uploading before submit would leave orphaned files behind on Cancel.
+  Uint8List? _pendingBytes;
+  String? _pendingName;
+
+  bool _uploading = false;
+  String? _photoError;
 
   static const List<String> _conditions = <String>[
     'New',
@@ -46,9 +63,7 @@ class _CarFormDialogState extends State<_CarFormDialog> {
     final c = widget.existing;
     _name = TextEditingController(text: c?.name ?? '');
     _price = TextEditingController(text: c?.price ?? '');
-    _imageAsset = TextEditingController(
-      text: c?.imageAsset ?? 'assets/images/corolla.jpg',
-    );
+    _imageAsset = c?.imageAsset ?? 'assets/images/corolla.jpg';
     _year = TextEditingController(text: c?.year?.toString() ?? '');
     _mileage = TextEditingController(text: c?.mileage ?? '');
     _whatsapp = TextEditingController(text: c?.whatsappMessage ?? '');
@@ -59,25 +74,85 @@ class _CarFormDialogState extends State<_CarFormDialog> {
   void dispose() {
     _name.dispose();
     _price.dispose();
-    _imageAsset.dispose();
     _year.dispose();
     _mileage.dispose();
     _whatsapp.dispose();
     super.dispose();
   }
 
-  void _submit() {
+  /// Lets the admin choose a photo from the gallery or camera. The bytes are
+  /// held in memory and only uploaded when the form is submitted.
+  Future<void> _pickPhoto(ImageSource source) async {
+    setState(() => _photoError = null);
+    try {
+      final picked = await _picker.pickImage(
+        source: source,
+        // Downscale on-device: a 12 MP phone photo is ~4 MB and would be
+        // rejected by the size check, and is far larger than a card needs.
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
+      );
+      if (picked == null) return; // user cancelled the picker
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _pendingBytes = bytes;
+        _pendingName = picked.name;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _photoError = 'Could not read that image: $e');
+    }
+  }
+
+  Future<void> _submit() async {
+    if (_uploading) return;
     if (!_formKey.currentState!.validate()) return;
 
     final name = _name.text.trim();
     final existing = widget.existing;
+    // Preserve the id on edit; derive a stable slug on create.
+    final id = existing?.id ?? CarRepository.slugFor(name);
+
+    var imageRef = _imageAsset;
+
+    // Upload the newly picked photo now that we know the listing is real.
+    if (_pendingBytes != null) {
+      setState(() {
+        _uploading = true;
+        _photoError = null;
+      });
+      try {
+        imageRef = await _storage.uploadCarPhoto(
+          carId: id,
+          bytes: _pendingBytes!,
+          fileName: _pendingName ?? 'photo.jpg',
+        );
+      } on PhotoStorageException catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _uploading = false;
+          _photoError = e.message;
+        });
+        return;
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _uploading = false;
+          _photoError = 'Upload failed: $e';
+        });
+        return;
+      }
+    }
+
+    if (!mounted) return;
 
     final car = Car(
-      // Preserve the id on edit; derive a stable slug on create.
-      id: existing?.id ?? CarRepository.slugFor(name),
+      id: id,
       name: name,
       price: _price.text.trim(),
-      imageAsset: _imageAsset.text.trim(),
+      imageAsset: imageRef,
       whatsappMessage: _whatsapp.text.trim().isEmpty
           ? 'Hello I am interested in $name'
           : _whatsapp.text.trim(),
@@ -105,7 +180,7 @@ class _CarFormDialogState extends State<_CarFormDialog> {
               children: [
                 _field(_name, 'Name', required: true),
                 _field(_price, 'Price', required: true, hint: 'GHS 120,000'),
-                _field(_imageAsset, 'Image asset path', required: true),
+                _photoPicker(),
                 _field(_year, 'Year', keyboard: TextInputType.number),
                 _field(_mileage, 'Mileage', hint: '48,000 km'),
                 _field(_whatsapp, 'WhatsApp message',
@@ -132,11 +207,108 @@ class _CarFormDialogState extends State<_CarFormDialog> {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          onPressed: _submit,
+          onPressed: _uploading ? null : _submit,
           style: FilledButton.styleFrom(backgroundColor: AppColors.brand),
-          child: Text(isEdit ? 'Save changes' : 'Add listing'),
+          child: _uploading
+              ? const SizedBox(
+                  height: 16,
+                  width: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(isEdit ? 'Save changes' : 'Add listing'),
         ),
       ],
+    );
+  }
+
+  /// Preview + source buttons. Shows the pending upload if one was picked,
+  /// otherwise the listing's current photo (asset or Storage URL).
+  Widget _photoPicker() {
+    final pending = _pendingBytes;
+    final existing = widget.existing;
+    // On edit the listing already carries a photo; on create we only have one
+    // once the admin picks it (the default asset path is a placeholder).
+    final hasPhoto = pending != null || existing != null;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Photo',
+            style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              height: 120,
+              width: double.infinity,
+              child: pending != null
+                  ? Image.memory(pending, fit: BoxFit.cover)
+                  : hasPhoto
+                      ? CarImage(
+                          car: existing!,
+                          height: 120,
+                          width: double.infinity,
+                        )
+                      : Container(
+                          color: AppColors.background,
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.add_photo_alternate_outlined,
+                            color: AppColors.textFaint,
+                            size: 32,
+                          ),
+                        ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _uploading
+                      ? null
+                      : () => _pickPhoto(ImageSource.gallery),
+                  icon: const Icon(Icons.photo_library_outlined, size: 18),
+                  label: const Text('Gallery'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _uploading
+                      ? null
+                      : () => _pickPhoto(ImageSource.camera),
+                  icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                  label: const Text('Camera'),
+                ),
+              ),
+            ],
+          ),
+          if (pending != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                'New photo ready — it uploads when you save.',
+                style: TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          if (_photoError != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                _photoError!,
+                style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+              ),
+            ),
+        ],
+      ),
     );
   }
 

@@ -13,6 +13,20 @@ class BusinessInfo {
   static Uri whatsappUri(String message) => Uri.parse(
         'https://wa.me/$whatsappNumber?text=${Uri.encodeComponent(message)}',
       );
+
+  /// Google Maps search for the shop address. Uses the official maps.google.com
+  /// URL scheme so it opens the Maps app on mobile and Maps in the browser
+  /// elsewhere, with no API key required.
+  static Uri mapsUri() => Uri.parse(
+        'https://www.google.com/maps/search/?api=1'
+        '&query=${Uri.encodeComponent('$name, $address')}',
+      );
+
+  /// Keyless Google Maps embed URL, used for the in-app map preview on web.
+  /// The `output=embed` endpoint needs no API key.
+  static String get mapsEmbedUrl =>
+      'https://www.google.com/maps?q='
+      '${Uri.encodeComponent('$name, $address')}&output=embed';
 }
 
 /// Placeholder listings. Replace with data from Firestore once wired up.
@@ -47,14 +61,45 @@ const List<String> bannerAssets = <String>[
 ];
 
 /// Service tiles shown in the 2-column grid.
-const List<({String icon, String label})> services = <({
+///
+/// [whatsappMessage] is pre-filled into the chat so the customer only has to
+/// add details (and optionally share their location) before sending.
+const List<({String icon, String label, String whatsappMessage})> services = <({
   String icon,
-  String label
+  String label,
+  String whatsappMessage
 })>[
-  (icon: '🚗', label: 'Rentals'),
-  (icon: '💰', label: 'Buy & Sell'),
-  (icon: '🔁', label: 'Swapping'),
-  (icon: '🛠', label: 'Diagnosis'),
-  (icon: '🔑', label: 'Key Replacement'),
-  (icon: '📄', label: 'DV Plate'),
+  (
+    icon: '🚗',
+    label: 'Rentals',
+    whatsappMessage: 'Hello Kwasman Links Ventures, I want to rent a car.',
+  ),
+  (
+    icon: '💰',
+    label: 'Buy & Sell',
+    whatsappMessage:
+        'Hello Kwasman Links Ventures, I want to buy or sell a car.',
+  ),
+  (
+    icon: '🔁',
+    label: 'Swapping',
+    whatsappMessage: 'Hello Kwasman Links Ventures, I want to swap my car.',
+  ),
+  (
+    icon: '🛠',
+    label: 'Diagnosis',
+    whatsappMessage:
+        'Hello Kwasman Links Ventures, I need a car diagnosis. My location: ',
+  ),
+  (
+    icon: '🔑',
+    label: 'Key Replacement',
+    whatsappMessage:
+        'Hello Kwasman Links Ventures, I need a key replacement. My location: ',
+  ),
+  (
+    icon: '📄',
+    label: 'DV Plate',
+    whatsappMessage: 'Hello Kwasman Links Ventures, I need a DV plate.',
+  ),
 ];

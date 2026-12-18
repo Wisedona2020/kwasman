@@ -12,6 +12,7 @@ import '../widgets/account_button.dart';
 import '../widgets/action_button.dart';
 import '../widgets/banner_carousel.dart';
 import '../widgets/car_card.dart';
+import '../widgets/location_map.dart';
 import '../widgets/services_grid.dart';
 import 'admin_dashboard.dart';
 
@@ -194,12 +195,21 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const SizedBox(height: 12),
+          const LocationMap(),
+          const SizedBox(height: 12),
           ActionButton(
             label: 'Chat Business on WhatsApp',
             color: AppColors.whatsapp,
             icon: Icons.chat_bubble_outline,
             onPressed: () =>
                 openWhatsApp(context, 'Hello Kwasman Links Ventures'),
+          ),
+          const SizedBox(height: 10),
+          ActionButton(
+            label: 'Open Location in Google Maps',
+            color: AppColors.brand,
+            icon: Icons.location_on_outlined,
+            onPressed: () => openBusinessLocation(context),
           ),
         ],
       ),

@@ -5,6 +5,7 @@ import '../models/car.dart';
 import '../services/whatsapp.dart';
 import '../theme/app_theme.dart';
 import 'action_button.dart';
+import 'car_image.dart';
 
 /// A single vehicle listing with "View Details" and WhatsApp actions.
 class CarCard extends StatelessWidget {
@@ -26,21 +27,10 @@ class CarCard extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
-            child: Image.asset(
-              car.imageAsset,
+            child: CarImage(
+              car: car,
               height: 140,
               width: double.infinity,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stack) => Container(
-                height: 140,
-                color: AppColors.background,
-                alignment: Alignment.center,
-                child: const Icon(
-                  Icons.directions_car_outlined,
-                  color: AppColors.textFaint,
-                  size: 40,
-                ),
-              ),
             ),
           ),
           const SizedBox(height: 8),
