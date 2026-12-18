@@ -14,7 +14,9 @@ import '../widgets/account_button.dart';
 import '../widgets/action_button.dart';
 import '../widgets/banner_carousel.dart';
 import '../widgets/car_card.dart';
+import '../widgets/fade_slide_in.dart';
 import '../widgets/location_map.dart';
+import '../widgets/shimmer.dart';
 import '../widgets/services_grid.dart';
 import '../widgets/social_links.dart';
 import 'admin_dashboard.dart';
@@ -34,10 +36,38 @@ class _HomeScreenState extends State<HomeScreen> {
   final AdminService _adminService = const AdminService();
   String _query = '';
 
+  /// Streams are created once here, not inside `build`. Rebuilding a
+  /// `StreamBuilder` with a fresh stream tears down and re-establishes the
+  /// Firestore listener, re-reading every document on each rebuild.
+  late final Stream<SiteSettings> _settingsStream =
+      _settingsRepository.watchSettings();
+  late final Stream<List<Car>> _carsStream = _repository.watchCars();
+
+  /// Extra pages loaded on demand via "Load more".
+  final List<Car> _moreCars = <Car>[];
+  bool _loadingMore = false;
+  bool _noMoreCars = false;
+
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  /// Loads the next page after the last listing currently shown.
+  Future<void> _loadMore(List<Car> shown) async {
+    if (_loadingMore || _noMoreCars || shown.isEmpty) return;
+    setState(() => _loadingMore = true);
+    final next = await _repository.fetchMoreCars(afterName: shown.last.name);
+    if (!mounted) return;
+    setState(() {
+      _loadingMore = false;
+      if (next.isEmpty) {
+        _noMoreCars = true;
+      } else {
+        _moreCars.addAll(next);
+      }
+    });
   }
 
   List<Car> _visibleCars(List<Car> cars) =>
@@ -83,16 +113,26 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       body: StreamBuilder<SiteSettings>(
-        stream: _settingsRepository.watchSettings(),
+        stream: _settingsStream,
         builder: (context, settingsSnap) {
           final settings = settingsSnap.data ?? SiteSettings.empty;
           return StreamBuilder<List<Car>>(
-            stream: _repository.watchCars(),
+            stream: _carsStream,
             builder: (context, snap) {
-              // Fall back to the bundled sample data while Firestore loads or
-              // if it is unavailable, so the shop is never blank.
-              final all = snap.data ?? sampleCars;
-              return _body(_visibleCars(all), settings);
+              // Show skeletons on the very first load; once data arrives (or
+              // the stream errors) fall back to the bundled sample data so the
+              // shop is never blank.
+              final loading = snap.connectionState == ConnectionState.waiting &&
+                  !snap.hasData;
+              final firstPage = snap.data ?? sampleCars;
+              // De-dupe: a paged-in car may also appear in the first page if
+              // the admin added listings between loads.
+              final seen = firstPage.map((c) => c.id).toSet();
+              final all = <Car>[
+                ...firstPage,
+                ..._moreCars.where((c) => seen.add(c.id)),
+              ];
+              return _body(_visibleCars(all), settings, loading: loading);
             },
           );
         },
@@ -100,7 +140,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _body(List<Car> cars, SiteSettings settings) {
+  Widget _body(List<Car> cars, SiteSettings settings, {bool loading = false}) {
     return ListView(
         padding: EdgeInsets.zero,
         children: [
@@ -109,7 +149,9 @@ class _HomeScreenState extends State<HomeScreen> {
           _sectionTitle('Featured Cars'),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 15),
-            child: cars.isEmpty
+            child: loading
+                ? const CarListSkeleton()
+                : cars.isEmpty
                 ? const Padding(
                     padding: EdgeInsets.symmetric(vertical: 24),
                     child: Center(
@@ -120,9 +162,35 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   )
                 : Column(
-                    children: [for (final car in cars) CarCard(car: car)],
+                    children: [
+                      for (var i = 0; i < cars.length; i++)
+                        FadeSlideIn(
+                          key: ValueKey(cars[i].id),
+                          index: i,
+                          child: CarCard(car: cars[i]),
+                        ),
+                    ],
                   ),
           ),
+          // Paging is opt-in: each tap costs one more batch of reads, so we
+          // only pay for it when the shopper actually asks for more.
+          if (cars.isNotEmpty && !_noMoreCars)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Center(
+                child: TextButton.icon(
+                  onPressed: _loadingMore ? null : () => _loadMore(cars),
+                  icon: _loadingMore
+                      ? const SizedBox(
+                          height: 16,
+                          width: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.expand_more),
+                  label: Text(_loadingMore ? 'Loading…' : 'Load more'),
+                ),
+              ),
+            ),
           _sectionTitle('Our Services'),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 15),

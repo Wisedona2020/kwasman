@@ -30,6 +30,9 @@ class CarImage extends StatelessWidget {
         height: height,
         width: width,
         fit: fit,
+        // Decode at display size instead of full resolution. A 4000px phone
+        // photo decoded into a 300px card wastes ~95% of the memory and CPU.
+        cacheWidth: width == null ? null : (width! * 2).round(),
         // Storage URLs are immutable per upload, so caching is safe.
         errorBuilder: (_, __, ___) => _placeholder(),
         loadingBuilder: (context, child, progress) {
@@ -58,15 +61,39 @@ class CarImage extends StatelessWidget {
     );
   }
 
+  /// Shown when a listing has no photo, or the photo fails to load. A soft
+  /// gradient plus a vehicle silhouette reads as "photo coming soon" rather
+  /// than a broken image.
   Widget _placeholder() => Container(
         height: height,
         width: width,
-        color: AppColors.background,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [AppColors.surface, AppColors.background],
+          ),
+        ),
         alignment: Alignment.center,
-        child: Icon(
-          Icons.directions_car_outlined,
-          color: AppColors.textFaint,
-          size: iconSize,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.directions_car_outlined,
+              color: AppColors.textFaint,
+              size: iconSize,
+            ),
+            if (height != null && height! >= 110) ...[
+              const SizedBox(height: 6),
+              const Text(
+                'Photo coming soon',
+                style: TextStyle(
+                  color: AppColors.textFaint,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ],
         ),
       );
 }

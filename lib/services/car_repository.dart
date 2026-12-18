@@ -17,6 +17,11 @@ class CarRepository {
 
   static const String collection = 'cars';
 
+  /// How many listings one page holds. Firestore bills one read per document
+  /// returned, so an unbounded `snapshots()` on the whole collection costs a
+  /// read for every car on every app open. Paging caps that at [pageSize].
+  static const int pageSize = 20;
+
   final FirebaseFirestore _firestore;
 
   /// In-memory mirror used when Firestore is unavailable.
@@ -28,30 +33,71 @@ class CarRepository {
   CollectionReference<Map<String, dynamic>> get _col =>
       _firestore.collection(collection);
 
-  /// Live list of listings, newest write wins.
+  /// Cached first-page stream.
+  ///
+  /// Building a new `snapshots()` stream on every widget rebuild tears down and
+  /// re-establishes the Firestore listener, which re-reads every document. The
+  /// stream is created once and reused for the life of the repository.
+  Stream<List<Car>>? _carsStream;
+
+  /// Live list of the first [pageSize] listings, newest write wins.
+  ///
+  /// Bounded by [pageSize] so a shopper opening the app pays for at most that
+  /// many reads instead of the whole collection. Use [fetchMoreCars] to page.
   Stream<List<Car>> watchCars() {
-    return _col.snapshots().map((snap) {
+    return _carsStream ??= _col
+        .orderBy('name')
+        .limit(pageSize)
+        .snapshots()
+        .map((snap) {
+          _fallback = false;
+          final cars = snap.docs.map((d) {
+            final data = d.data();
+            // Trust the document id over a stale `id` field.
+            return Car.fromMap({...data, 'id': d.id});
+          }).toList();
+          cars.sort(
+            (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+          );
+          return cars;
+        })
+        .transform(
+          StreamTransformer<List<Car>, List<Car>>.fromHandlers(
+            handleError: (Object e, StackTrace s, EventSink<List<Car>> sink) {
+              _fallback = true;
+              sink.add(List<Car>.unmodifiable(_memory));
+            },
+          ),
+        );
+  }
+
+  /// Fetches the next page of listings after [afterName] (the last name from
+  /// the previous page). Returns an empty list when there is nothing left.
+  ///
+  /// One-shot `.get()` rather than a stream: paging is a deliberate user
+  /// action, so there is no reason to keep a listener open for it.
+  Future<List<Car>> fetchMoreCars({required String afterName}) async {
+    try {
+      final snap = await _col
+          .orderBy('name')
+          .startAfter([afterName])
+          .limit(pageSize)
+          .get();
       _fallback = false;
-      final cars = snap.docs.map((d) {
-        final data = d.data();
-        // Trust the document id over a stale `id` field.
-        return Car.fromMap({...data, 'id': d.id});
-      }).toList();
+      final cars = snap.docs
+          .map((d) => Car.fromMap({...d.data(), 'id': d.id}))
+          .toList();
       cars.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
       return cars;
-    }).transform(
-      StreamTransformer<List<Car>, List<Car>>.fromHandlers(
-        handleError: (Object e, StackTrace s, EventSink<List<Car>> sink) {
-          _fallback = true;
-          sink.add(List<Car>.unmodifiable(_memory));
-        },
-      ),
-    );
+    } catch (_) {
+      _fallback = true;
+      return const <Car>[];
+    }
   }
 
   Future<List<Car>> fetchCars() async {
     try {
-      final snap = await _col.get();
+      final snap = await _col.orderBy('name').limit(pageSize).get();
       _fallback = false;
       final cars = snap.docs
           .map((d) => Car.fromMap({...d.data(), 'id': d.id}))
@@ -68,6 +114,7 @@ class CarRepository {
     try {
       await _col.doc(car.id).set(car.toMap());
       _fallback = false;
+      _invalidate();
     } catch (_) {
       _fallback = true;
       _memory.add(car);
@@ -78,6 +125,7 @@ class CarRepository {
     try {
       await _col.doc(car.id).set(car.toMap(), SetOptions(merge: true));
       _fallback = false;
+      _invalidate();
     } catch (_) {
       _fallback = true;
       final i = _memory.indexWhere((c) => c.id == car.id);
@@ -89,11 +137,16 @@ class CarRepository {
     try {
       await _col.doc(id).delete();
       _fallback = false;
+      _invalidate();
     } catch (_) {
       _fallback = true;
       _memory.removeWhere((c) => c.id == id);
     }
   }
+
+  /// Drops the cached stream so the next [watchCars] call re-subscribes and
+  /// picks up a write the admin just made.
+  void _invalidate() => _carsStream = null;
 
   /// Builds a URL-safe document id from a listing name, e.g.
   /// "Toyota Corolla 2020" -> "toyota-corolla-2020".
