@@ -50,10 +50,21 @@ jobs:
           MEASUREMENT_ID: ${{ secrets.FIREBASE_MEASUREMENT_ID }}
         run: |
           set -euo pipefail
-          if [ -z "${API_KEY:-}" ] || [ -z "${ANDROID_APP_ID:-}" ]; then
-            echo "::error::Missing FIREBASE_API_KEY / FIREBASE_ANDROID_APP_ID secrets."
-            echo "Add them under Settings -> Secrets and variables -> Actions."
+          if [ -z "${API_KEY:-}" ]; then
+            echo "::error::Missing FIREBASE_API_KEY secret."
+            echo "Add it under Settings -> Secrets and variables -> Actions."
             exit 1
+          fi
+          # The Android app id is only known once the Android app has been
+          # registered in the Firebase console. Until then, fall back to the
+          # web app id so the build still runs and the APK can be smoke-tested;
+          # Firebase will reject the mismatched id at runtime, which is a clear
+          # signal rather than a silent misconfiguration.
+          if [ -z "${ANDROID_APP_ID:-}" ]; then
+            echo "::warning::FIREBASE_ANDROID_APP_ID is not set — falling back to"
+            echo "::warning::the web app id. Register the Android app in Firebase"
+            echo "::warning::and set the secret before shipping this APK."
+            ANDROID_APP_ID="${APP_ID}"
           fi
           mkdir -p lib
           cat > lib/firebase_options.dart <<'DARTEOF'
