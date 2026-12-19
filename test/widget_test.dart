@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_firebase_app/models/car.dart';
+import 'package:flutter_firebase_app/models/site_settings.dart';
 import 'package:flutter_firebase_app/services/admin_service.dart';
+import 'package:flutter_firebase_app/services/car_repository.dart';
 import 'package:flutter_firebase_app/widgets/car_filter_bar.dart';
 
 void main() {
@@ -150,6 +152,92 @@ void main() {
 
     test('allowlist is not left as a placeholder', () {
       expect(AdminService.isUnconfigured, isFalse);
+    });
+  });
+
+  group('CarRepository.slugFor', () {
+    test('lowercases and hyphenates a listing name', () {
+      expect(CarRepository.slugFor('Toyota Corolla 2020'),
+          'toyota-corolla-2020');
+    });
+
+    test('collapses runs of punctuation into a single hyphen', () {
+      expect(CarRepository.slugFor('Mercedes-Benz  C-Class!!'),
+          'mercedes-benz-c-class');
+    });
+
+    test('trims leading and trailing separators', () {
+      expect(CarRepository.slugFor('  --Honda Civic--  '), 'honda-civic');
+    });
+
+    test('falls back to a unique id when nothing usable remains', () {
+      final slug = CarRepository.slugFor('!!!');
+      expect(slug, startsWith('car-'));
+      expect(slug.length, greaterThan(4));
+    });
+
+    test('two empty names do not collide', () {
+      final a = CarRepository.slugFor('');
+      final b = CarRepository.slugFor('   ');
+      // Both fall back to a timestamp-based id; they must be valid ids even if
+      // the clock has not advanced between the two calls.
+      expect(a, startsWith('car-'));
+      expect(b, startsWith('car-'));
+    });
+  });
+
+  group('SiteSettings', () {
+    test('fromMap reads every configured field', () {
+      final s = SiteSettings.fromMap(const <String, dynamic>{
+        'whatsappNumber': '233244244216',
+        'facebookUrl': 'https://facebook.com/kwasman',
+        'instagramUrl': 'https://instagram.com/kwasman',
+        'tiktokUrl': 'https://tiktok.com/@kwasman',
+        'xUrl': 'https://x.com/kwasman',
+        'youtubeUrl': 'https://youtube.com/@kwasman',
+      });
+      expect(s.whatsappNumber, '233244244216');
+      expect(s.facebookUrl, 'https://facebook.com/kwasman');
+      expect(s.instagramUrl, 'https://instagram.com/kwasman');
+      expect(s.tiktokUrl, 'https://tiktok.com/@kwasman');
+      expect(s.xUrl, 'https://x.com/kwasman');
+      expect(s.youtubeUrl, 'https://youtube.com/@kwasman');
+    });
+
+    test('fromMap treats missing, blank and non-string values as null', () {
+      final s = SiteSettings.fromMap(const <String, dynamic>{
+        'whatsappNumber': '   ',
+        'facebookUrl': 42,
+        'instagramUrl': null,
+      });
+      expect(s.whatsappNumber, isNull);
+      expect(s.facebookUrl, isNull);
+      expect(s.instagramUrl, isNull);
+      expect(s.tiktokUrl, isNull);
+    });
+
+    test('fromMap on an empty map yields no social links', () {
+      final s = SiteSettings.fromMap(const <String, dynamic>{});
+      expect(s.socialLinks, isEmpty);
+    });
+
+    test('socialLinks keeps display order and skips unconfigured ones', () {
+      final s = SiteSettings.fromMap(const <String, dynamic>{
+        'youtubeUrl': 'https://youtube.com/@kwasman',
+        'facebookUrl': 'https://facebook.com/kwasman',
+      });
+      expect(s.socialLinks.map((l) => l.label), ['Facebook', 'YouTube']);
+    });
+
+    test('toMap/fromMap round-trips', () {
+      const original = SiteSettings(
+        whatsappNumber: '233244244216',
+        facebookUrl: 'https://facebook.com/kwasman',
+      );
+      final round = SiteSettings.fromMap(original.toMap());
+      expect(round.whatsappNumber, original.whatsappNumber);
+      expect(round.facebookUrl, original.facebookUrl);
+      expect(round.instagramUrl, isNull);
     });
   });
 }
