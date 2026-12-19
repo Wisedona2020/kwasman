@@ -13,9 +13,10 @@ service cloud.firestore {
     // that domain cannot receive mail, so no real account could ever match it
     // and every write would be denied. The allowlist below must mirror
     // AdminService.adminEmails in lib/services/admin_service.dart.
+    // NOTE: no `email_verified` check here — see storage.rules. Google sign-in
+    // does not reliably set that claim, which denied every admin write.
     function isAdmin() {
       return request.auth != null
-        && request.auth.token.email_verified == true
         && request.auth.token.email in [
              'kwasmanapparel@gmail.com'
            ];

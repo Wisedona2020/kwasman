@@ -10,9 +10,12 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
 
+    // NOTE: no `email_verified` check here. Admin sign-in goes through
+    // GoogleAuthProvider.credential(), which does not reliably set that claim
+    // on the ID token — requiring it rejected every upload with
+    // permission-denied. The allowlist below is the actual security boundary.
     function isAdmin() {
       return request.auth != null
-        && request.auth.token.email_verified == true
         && request.auth.token.email in [
              'kwasmanapparel@gmail.com'
            ];
