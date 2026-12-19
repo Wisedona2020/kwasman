@@ -140,6 +140,14 @@ jobs:
       - name: Build web
         run: flutter build web --release
 
+      # Flutter generates its own flutter_service_worker.js, which does not
+      # precache the manifest/icons and changes cache name every build.
+      # Our hand-written SW is the source of truth for PWA installability.
+      - name: Install PWA service worker
+        run: |
+          cp web/flutter_service_worker.js build/web/flutter_service_worker.js
+          echo "Installed custom service worker."
+
       - name: Upload web build
         uses: actions/upload-artifact@v4
         with:

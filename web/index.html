@@ -88,6 +88,19 @@
     });
   </script>
 
+  <script>
+    // Register the service worker so the PWA is installable and works offline.
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker
+          .register('flutter_service_worker.js', { scope: './' })
+          .catch(function (err) {
+            console.warn('Service worker registration failed:', err);
+          });
+      });
+    }
+  </script>
+
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
