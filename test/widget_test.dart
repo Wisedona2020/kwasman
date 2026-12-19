@@ -110,9 +110,12 @@ void main() {
     });
 
     test('formatPriceMinor round-trips a parsed display price', () {
-      for (final raw in ['GHS 120,000', '120000', 'GHS 12,500.50']) {
+      // Only display-formatted prices round-trip. A bare digit string like
+      // '120000' parses fine but formats back as 'GHS 120,000'.
+      for (final raw in ['GHS 120,000', 'GHS 12,500.50']) {
         expect(Car.formatPriceMinor(Car.parsePriceMinor(raw)), raw);
       }
+      expect(Car.formatPriceMinor(Car.parsePriceMinor('120000')), 'GHS 120,000');
     });
 
     test('fromMap derives priceMinor for legacy documents', () {
