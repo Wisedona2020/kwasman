@@ -201,6 +201,7 @@ class _HomeScreenState extends State<HomeScreen> {
               return ListenableBuilder(
                 listenable: _favourites,
                 builder: (context, _) => _body(
+                  context,
                   _visibleCars(all),
                   settings,
                   all: all,
@@ -216,14 +217,18 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _body(
+    BuildContext context,
     List<Car> cars,
     SiteSettings settings, {
     required List<Car> all,
     bool loading = false,
     bool showingSamples = false,
   }) {
+    // Keep content clear of the notch and the home indicator on phones and
+    // installed PWAs (the web viewport is edge-to-edge).
+    final insets = MediaQuery.paddingOf(context);
     return ListView(
-        padding: EdgeInsets.zero,
+        padding: EdgeInsets.only(bottom: insets.bottom),
         children: [
           const BannerCarousel(assets: bannerAssets),
           if (showingSamples) _sampleDataNotice(),

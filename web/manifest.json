@@ -1,13 +1,16 @@
 {
-    "name": "flutter_firebase_app",
-    "short_name": "flutter_firebase_app",
+    "name": "Kwasman Links Ventures",
+    "short_name": "Kwasman",
     "start_url": ".",
+    "scope": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "display_override": ["standalone", "minimal-ui"],
+    "background_color": "#0F172A",
+    "theme_color": "#F97316",
+    "description": "Rent, buy, sell and swap cars. Diagnostics, key replacement and DV plates.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
+    "categories": ["business", "shopping"],
     "icons": [
         {
             "src": "icons/Icon-192.png",
