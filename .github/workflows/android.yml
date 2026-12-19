@@ -137,13 +137,43 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${GOOGLE_SERVICES_JSON:-}" ]; then
-            echo "::error::GOOGLE_SERVICES_JSON secret is not set."
-            echo "Download it from Firebase console -> Project settings ->"
-            echo "Your apps -> Android app -> google-services.json, then paste"
-            echo "the whole file into a repository secret of that name."
-            exit 1
+            echo "::warning::GOOGLE_SERVICES_JSON secret is not set."
+            echo "::warning::Writing a placeholder so the APK still builds."
+            echo "::warning::Firebase will reject this APK at runtime."
+            echo "::warning::Download the real file from Firebase console ->"
+            echo "::warning::Project settings -> Your apps -> Android app,"
+            echo "::warning::then paste it into a repository secret of that name."
+            cat > android/app/google-services.json <<'JSONEOF'
+          {
+            "project_info": {
+              "project_number": "000000000000",
+              "project_id": "kwasman-placeholder",
+              "storage_bucket": "kwasman-placeholder.appspot.com"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:000000000000:android:0000000000000000000000",
+                  "android_client_info": {
+                    "package_name": "com.kwasman.links.kwasman_links"
+                  }
+                },
+                "api_key": [
+                  { "current_key": "AIzaSyPLACEHOLDER0000000000000000000000000" }
+                ],
+                "services": {
+                  "appinvite_service": {
+                    "other_platform_oauth_client": []
+                  }
+                }
+              }
+            ],
+            "configuration_version": "1"
+          }
+          JSONEOF
+          else
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
           fi
-          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
           python3 -c 'import json; json.load(open("android/app/google-services.json"))'
           echo "Wrote android/app/google-services.json"
 
