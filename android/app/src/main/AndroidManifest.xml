@@ -2,6 +2,18 @@
     <!-- Needed to load listings, photos and maps from Firebase. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Admin photo uploads: camera capture and reading from the gallery.
+         Android 13+ (API 33) uses READ_MEDIA_IMAGES; older versions use
+         READ_EXTERNAL_STORAGE. Both are declared so the picker works on
+         every supported API level (minSdk 23). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+
+
+
     <application
         android:label="Kwasman Links"
         android:name="${applicationName}"
@@ -29,8 +41,17 @@
     </application>
 
     <!-- Required for url_launcher to resolve https / tel / WhatsApp links on
-         Android 11+. Without this, canLaunchUrl returns false for everything. -->
+         Android 11+, and for image_picker to launch the system camera/gallery.
+         Without these, canLaunchUrl returns false and the picker resolves to
+         nothing. -->
     <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.GET_CONTENT" />
+            <data android:mimeType="image/*" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />
