@@ -26,7 +26,7 @@
   <link rel="manifest" href="manifest.json">
 
   <style>
-    /* Dark splash so there is no white flash while Flutter boots. */
+    /* Branded splash so there is no white flash while Flutter boots. */
     html, body {
       margin: 0;
       padding: 0;
@@ -41,41 +41,108 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 20px;
-      background: #0F172A;
-      transition: opacity 250ms ease;
+      gap: 28px;
+      background:
+        radial-gradient(circle at 50% 38%, rgba(249, 115, 22, 0.18) 0%, rgba(249, 115, 22, 0) 62%),
+        linear-gradient(180deg, #0F172A 0%, #0B1120 100%);
+      transition: opacity 320ms ease;
       z-index: 9999;
     }
     #splash.hidden { opacity: 0; pointer-events: none; }
-    #splash img {
-      width: 96px;
-      height: 96px;
-      border-radius: 24px;
+
+    /* Logo: soft glow + gentle scale-in, then a slow breathing pulse. */
+    #splash .logo {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      animation: logo-in 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
+    #splash .logo::before {
+      content: "";
+      position: absolute;
+      inset: -22px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(249, 115, 22, 0.35) 0%, rgba(249, 115, 22, 0) 70%);
+      animation: glow 2.6s ease-in-out infinite;
+    }
+    #splash .logo img {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 26px;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06);
+    }
+
     #splash .name {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      font-size: 15px;
-      font-weight: 600;
-      letter-spacing: 0.14em;
-      color: #F97316;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      color: #F8FAFC;
       text-transform: uppercase;
+      animation: fade-up 620ms 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
-    #splash .spinner {
-      width: 26px;
-      height: 26px;
-      border: 3px solid rgba(249, 115, 22, 0.25);
-      border-top-color: #F97316;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
+    #splash .tagline {
+      margin-top: -18px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      color: rgba(248, 250, 252, 0.5);
+      animation: fade-up 620ms 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
-    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Slim indeterminate progress bar in brand orange. */
+    #splash .bar {
+      width: 132px;
+      height: 3px;
+      border-radius: 999px;
+      background: rgba(249, 115, 22, 0.18);
+      overflow: hidden;
+      animation: fade-up 620ms 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    #splash .bar span {
+      display: block;
+      width: 40%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #FB923C, #F97316);
+      animation: slide 1.15s ease-in-out infinite;
+    }
+
+    @keyframes logo-in {
+      from { opacity: 0; transform: scale(0.82); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+    @keyframes glow {
+      0%, 100% { opacity: 0.55; transform: scale(0.94); }
+      50%      { opacity: 1;    transform: scale(1.06); }
+    }
+    @keyframes fade-up {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes slide {
+      0%   { transform: translateX(-110%); }
+      100% { transform: translateX(310%); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #splash .logo, #splash .logo::before,
+      #splash .name, #splash .tagline, #splash .bar, #splash .bar span {
+        animation: none;
+      }
+    }
   </style>
 </head>
 <body>
   <div id="splash">
-    <img src="icons/Icon-192.png" alt="Kwasman Links Ventures">
+    <div class="logo">
+      <img src="icons/Icon-192.png" alt="Kwasman Links Ventures">
+    </div>
     <div class="name">Kwasman Links</div>
-    <div class="spinner"></div>
+    <div class="tagline">Rent &middot; Buy &middot; Sell &middot; Swap</div>
+    <div class="bar"><span></span></div>
   </div>
 
   <script>
