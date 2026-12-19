@@ -70,7 +70,7 @@ class LocationMap extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const Icon(
+                        Icon(
                           Icons.open_in_new,
                           color: Colors.white,
                           size: 16,
