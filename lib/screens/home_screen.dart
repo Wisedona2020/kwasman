@@ -406,17 +406,17 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          const Text(
             '📞 ${BusinessInfo.phonePrimary} / ${BusinessInfo.phoneSecondary}',
-            style: const TextStyle(
+            style: TextStyle(
               color: AppColors.textPrimary,
               fontSize: 15,
             ),
           ),
           const SizedBox(height: 6),
-          Text(
+          const Text(
             '📍 ${BusinessInfo.address}',
-            style: const TextStyle(
+            style: TextStyle(
               color: AppColors.textPrimary,
               fontSize: 15,
             ),

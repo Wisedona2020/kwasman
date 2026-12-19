@@ -126,9 +126,9 @@ class CarCard extends StatelessWidget {
                 _detailRow('Gearbox', car.transmission!),
               if (car.fuel != null) _detailRow('Fuel', car.fuel!),
               const SizedBox(height: 12),
-              Text(
+              const Text(
                 'Contact ${BusinessInfo.phonePrimary} for full details.',
-                style: const TextStyle(color: AppColors.textMuted),
+                style: TextStyle(color: AppColors.textMuted),
               ),
             ],
           ),

@@ -50,20 +50,20 @@ class LocationMap extends StatelessWidget {
                       vertical: 8,
                     ),
                     color: const Color(0x8C000000),
-                    child: Row(
+                    child: const Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.location_on,
                           color: Colors.white,
                           size: 18,
                         ),
-                        const SizedBox(width: 6),
+                        SizedBox(width: 6),
                         Expanded(
                           child: Text(
                             BusinessInfo.address,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: Colors.white,
                               fontSize: 13,
                               fontWeight: FontWeight.w600,

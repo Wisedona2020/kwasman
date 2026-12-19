@@ -327,8 +327,8 @@ class _CarFormDialogState extends State<_CarFormDialog> {
             ],
           ),
           if (pending != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
               child: Text(
                 'New photo ready — it uploads when you save.',
                 style: TextStyle(
