@@ -89,6 +89,6 @@ String _shareText(Car car, {String? number}) {
 String _displayPrice(Car car) {
   final minor = car.priceMinor;
   if (minor == null) return car.price;
-  final formatted = formatPriceMinor(minor);
+  final formatted = Car.formatPriceMinor(minor);
   return formatted.isEmpty ? car.price : formatted;
 }

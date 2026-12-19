@@ -334,7 +334,7 @@ class _HomeScreenState extends State<HomeScreen> {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.textFaint.withOpacity(0.4)),
+        border: Border.all(color: AppColors.textFaint.withValues(alpha: 0.4)),
       ),
       child: const Row(
         children: [
