@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../data/sample_data.dart';
 import '../models/car.dart';
+import '../screens/car_detail_screen.dart';
 import '../services/favourites_store.dart';
+import '../services/recently_viewed_store.dart';
 import '../services/share_service.dart';
 import '../services/whatsapp.dart';
 import '../theme/app_theme.dart';
@@ -16,12 +17,20 @@ class CarCard extends StatelessWidget {
     required this.car,
     this.favourites,
     this.whatsappNumber,
+    this.recentlyViewed,
+    this.similar = const <Car>[],
   });
 
   final Car car;
 
   /// When supplied, a heart button lets the shopper save this listing.
   final FavouritesStore? favourites;
+
+  /// Passed through to the detail screen so it can record the view.
+  final RecentlyViewedStore? recentlyViewed;
+
+  /// Suggestions shown at the bottom of the detail screen.
+  final List<Car> similar;
 
   /// Admin-configured WhatsApp number; falls back to the built-in default.
   final String? whatsappNumber;
@@ -102,67 +111,18 @@ class CarCard extends StatelessWidget {
     );
   }
 
+  /// Opens the full listing page. A dialog could not hold a photo gallery or
+  /// a sticky action bar, so details moved to their own screen.
   void _showDetails(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          car.name,
-          style: const TextStyle(color: AppColors.textPrimary),
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CarDetailScreen(
+          car: car,
+          favourites: favourites,
+          recentlyViewed: recentlyViewed,
+          whatsappNumber: whatsappNumber,
+          similar: similar,
         ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _detailRow('Price', car.price),
-              if (car.year != null) _detailRow('Year', '${car.year}'),
-              _detailRow('Condition', car.condition),
-              if (car.mileage != null) _detailRow('Mileage', car.mileage!),
-              if (car.make != null) _detailRow('Make', car.make!),
-              if (car.model != null) _detailRow('Model', car.model!),
-              if (car.bodyType != null) _detailRow('Body', car.bodyType!),
-              if (car.transmission != null)
-                _detailRow('Gearbox', car.transmission!),
-              if (car.fuel != null) _detailRow('Fuel', car.fuel!),
-              const SizedBox(height: 12),
-              const Text(
-                'Contact ${BusinessInfo.phonePrimary} for full details.',
-                style: TextStyle(color: AppColors.textMuted),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _detailRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 84,
-            child: Text(
-              label,
-              style: const TextStyle(color: AppColors.textMuted),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(color: AppColors.textPrimary),
-            ),
-          ),
-        ],
       ),
     );
   }

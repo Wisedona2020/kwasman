@@ -8,6 +8,7 @@ import '../services/auth_service.dart';
 import '../models/site_settings.dart';
 import '../services/car_repository.dart';
 import '../services/favourites_store.dart';
+import '../services/recently_viewed_store.dart';
 import '../services/settings_repository.dart';
 import '../services/whatsapp.dart';
 import '../theme/app_theme.dart';
@@ -15,6 +16,7 @@ import '../widgets/account_button.dart';
 import '../widgets/action_button.dart';
 import '../widgets/banner_carousel.dart';
 import '../widgets/car_card.dart';
+import '../widgets/car_image.dart';
 import '../widgets/car_filter_bar.dart';
 import '../widgets/fade_slide_in.dart';
 import '../widgets/location_map.dart';
@@ -22,6 +24,7 @@ import '../widgets/shimmer.dart';
 import '../widgets/services_grid.dart';
 import '../widgets/social_links.dart';
 import 'admin_dashboard.dart';
+import 'car_detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -37,6 +40,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final SettingsRepository _settingsRepository = SettingsRepository();
   final AdminService _adminService = const AdminService();
   final FavouritesStore _favourites = FavouritesStore();
+  final RecentlyViewedStore _recentlyViewed = RecentlyViewedStore();
   String _query = '';
   CarSort _sort = CarSort.newest;
   String? _condition;
@@ -59,12 +63,14 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _favourites.load();
+    _recentlyViewed.load();
   }
 
   @override
   void dispose() {
     _searchController.dispose();
     _favourites.dispose();
+    _recentlyViewed.dispose();
     super.dispose();
   }
 
@@ -89,6 +95,9 @@ class _HomeScreenState extends State<HomeScreen> {
   /// sort never has to consider hidden listings.
   List<Car> _visibleCars(List<Car> cars) {
     final filtered = cars.where((c) {
+      // Sold vehicles stay in Firestore for their history but are not for
+      // sale, so they never appear in the shopper's list.
+      if (c.sold) return false;
       if (!c.matches(_query)) return false;
       if (_condition != null && c.condition != _condition) return false;
       if (_priceBand != null && !_priceBand!.accepts(c.priceMinor)) {
@@ -112,6 +121,30 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     });
     return filtered;
+  }
+
+  /// Up to three other listings worth showing under [car] on its detail page.
+  ///
+  /// Ranked by how much they share with the car being viewed: same make first,
+  /// then same body type, then same condition. Ties keep the caller's order so
+  /// the suggestion list is stable between rebuilds.
+  List<Car> _similarTo(Car car, List<Car> pool) {
+    final candidates = pool
+        .where((c) => c.id != car.id && !c.sold)
+        .toList();
+    if (candidates.isEmpty) return const <Car>[];
+
+    int score(Car c) {
+      var s = 0;
+      if (car.make != null && c.make == car.make) s += 4;
+      if (car.bodyType != null && c.bodyType == car.bodyType) s += 2;
+      if (c.condition == car.condition) s += 1;
+      return s;
+    }
+
+    final ranked = candidates.where((c) => score(c) > 0).toList()
+      ..sort((a, b) => score(b).compareTo(score(a)));
+    return ranked.take(3).toList();
   }
 
   /// Ascending compare that always pushes nulls to the end.
@@ -233,6 +266,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const BannerCarousel(assets: bannerAssets),
           if (showingSamples) _sampleDataNotice(),
           _searchField(),
+          _recentlyViewedRow(all, settings.whatsappNumber),
           _sectionTitle('Featured Cars'),
           CarFilterBar(
             sort: _sort,
@@ -269,7 +303,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: CarCard(
                             car: cars[i],
                             favourites: _favourites,
+                            recentlyViewed: _recentlyViewed,
                             whatsappNumber: settings.whatsappNumber,
+                            similar: _similarTo(cars[i], all),
                           ),
                         ),
                     ],
@@ -304,6 +340,96 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 24),
         ],
       );
+  }
+
+  /// Horizontal strip of the cars this shopper opened most recently.
+  ///
+  /// Hidden until there is history, and silently drops ids that no longer
+  /// resolve to a listing (a car the admin deleted) so the row never shows a
+  /// dead tile.
+  Widget _recentlyViewedRow(List<Car> all, String? whatsappNumber) {
+    return ListenableBuilder(
+      listenable: _recentlyViewed,
+      builder: (context, _) {
+        if (!_recentlyViewed.isLoaded) return const SizedBox.shrink();
+        final byId = {for (final c in all) c.id: c};
+        final cars = _recentlyViewed.ids
+            .map((id) => byId[id])
+            .whereType<Car>()
+            .where((c) => !c.sold)
+            .toList();
+        if (cars.isEmpty) return const SizedBox.shrink();
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _sectionTitle('Recently viewed'),
+            SizedBox(
+              height: 132,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 15),
+                itemCount: cars.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                itemBuilder: (context, i) {
+                  final car = cars[i];
+                  return GestureDetector(
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => CarDetailScreen(
+                          car: car,
+                          favourites: _favourites,
+                          recentlyViewed: _recentlyViewed,
+                          whatsappNumber: whatsappNumber,
+                          similar: _similarTo(car, all),
+                        ),
+                      ),
+                    ),
+                    child: SizedBox(
+                      width: 150,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: CarImage(
+                              car: car,
+                              height: 90,
+                              width: 150,
+                              iconSize: 28,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            car.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.textPrimary,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            car.price,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.brand,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   /// "Saved only" switch, shown once the shopper has saved at least one car.

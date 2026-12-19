@@ -49,10 +49,21 @@ class _CarFormDialogState extends State<_CarFormDialog> {
   /// Current photo reference: either a bundled asset path or a Storage URL.
   late String _imageAsset;
 
+  /// Extra gallery photos beyond the cover, in display order.
+  late List<String> _imageAssets;
+
+  /// True once the vehicle is sold. Sold listings stay in Firestore so their
+  /// enquiry history survives, but are hidden from shoppers.
+  late bool _sold;
+
   /// Bytes of a photo the admin just picked, held until the listing is saved.
   /// Uploading before submit would leave orphaned files behind on Cancel.
   Uint8List? _pendingBytes;
   String? _pendingName;
+
+  /// Extra photos picked in this session, uploaded on save alongside the cover.
+  final List<Uint8List> _pendingExtraBytes = <Uint8List>[];
+  final List<String> _pendingExtraNames = <String>[];
 
   bool _uploading = false;
   String? _photoError;
@@ -63,6 +74,10 @@ class _CarFormDialogState extends State<_CarFormDialog> {
     'Certified Pre-Owned',
   ];
 
+  /// Cover photo plus gallery photos. Eight is enough to show a car from
+  /// every angle without turning the detail page into a slideshow.
+  static const int _maxGalleryPhotos = 8;
+
   @override
   void initState() {
     super.initState();
@@ -70,6 +85,8 @@ class _CarFormDialogState extends State<_CarFormDialog> {
     _name = TextEditingController(text: c?.name ?? '');
     _price = TextEditingController(text: c?.price ?? '');
     _imageAsset = c?.imageAsset ?? 'assets/images/corolla.jpg';
+    _imageAssets = List<String>.of(c?.imageAssets ?? const <String>[]);
+    _sold = c?.sold ?? false;
     _year = TextEditingController(text: c?.year?.toString() ?? '');
     _mileage = TextEditingController(text: c?.mileage ?? '');
     _whatsapp = TextEditingController(text: c?.whatsappMessage ?? '');
@@ -131,6 +148,56 @@ class _CarFormDialogState extends State<_CarFormDialog> {
     }
   }
 
+  /// Picks one more gallery photo (beyond the cover). Held in memory until
+  /// save, same as the cover, so Cancel leaves no orphaned files.
+  Future<void> _pickExtraPhoto() async {
+    setState(() => _photoError = null);
+    if (kIsWeb) {
+      setState(() => _photoError =
+          'Photo upload is not available on the web yet. '
+          'Use the admin app on a phone, or paste an image URL.');
+      return;
+    }
+    if (_imageAssets.length + _pendingExtraBytes.length >= _maxGalleryPhotos) {
+      setState(() => _photoError =
+          'A listing can hold up to $_maxGalleryPhotos photos.');
+      return;
+    }
+    try {
+      final picked = await _picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _pendingExtraBytes.add(bytes);
+        _pendingExtraNames.add(picked.name);
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _photoError = 'Could not read that image: $e');
+    }
+  }
+
+  /// Removes a gallery photo — either a saved URL or one picked this session.
+  void _removeExtraPhoto(int index) {
+    setState(() {
+      if (index < _imageAssets.length) {
+        _imageAssets.removeAt(index);
+      } else {
+        final pendingIndex = index - _imageAssets.length;
+        if (pendingIndex >= 0 && pendingIndex < _pendingExtraBytes.length) {
+          _pendingExtraBytes.removeAt(pendingIndex);
+          _pendingExtraNames.removeAt(pendingIndex);
+        }
+      }
+    });
+  }
+
   Future<void> _submit() async {
     if (_uploading) return;
     if (!_formKey.currentState!.validate()) return;
@@ -171,6 +238,36 @@ class _CarFormDialogState extends State<_CarFormDialog> {
       }
     }
 
+    // Upload any gallery photos picked this session, in order. A failure here
+    // aborts the save so the listing never lands with a half-uploaded gallery.
+    final uploadedExtras = <String>[];
+    if (_pendingExtraBytes.isNotEmpty) {
+      if (mounted) setState(() => _uploading = true);
+      try {
+        for (var i = 0; i < _pendingExtraBytes.length; i++) {
+          uploadedExtras.add(await _storage.uploadCarPhoto(
+            carId: id,
+            bytes: _pendingExtraBytes[i],
+            fileName: _pendingExtraNames[i],
+          ));
+        }
+      } on PhotoStorageException catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _uploading = false;
+          _photoError = e.message;
+        });
+        return;
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _uploading = false;
+          _photoError = 'Upload failed: $e';
+        });
+        return;
+      }
+    }
+
     if (!mounted) return;
 
     final car = Car(
@@ -178,6 +275,8 @@ class _CarFormDialogState extends State<_CarFormDialog> {
       name: name,
       price: _price.text.trim(),
       imageAsset: imageRef,
+      imageAssets: [..._imageAssets, ...uploadedExtras],
+      sold: _sold,
       whatsappMessage: _whatsapp.text.trim().isEmpty
           ? 'Hello I am interested in $name'
           : _whatsapp.text.trim(),
@@ -211,6 +310,7 @@ class _CarFormDialogState extends State<_CarFormDialog> {
                 _field(_name, 'Name', required: true),
                 _field(_price, 'Price', required: true, hint: 'GHS 120,000'),
                 _photoPicker(),
+                _galleryPicker(),
                 _field(_year, 'Year', keyboard: TextInputType.number),
                 _field(_mileage, 'Mileage', hint: '48,000 km'),
                 // Structured attributes: these are what the search box and
@@ -233,6 +333,19 @@ class _CarFormDialogState extends State<_CarFormDialog> {
                       DropdownMenuItem(value: c, child: Text(c)),
                   ],
                   onChanged: (v) => setState(() => _condition = v ?? 'Used'),
+                ),
+                const SizedBox(height: 8),
+                // Sold listings stay in Firestore so their enquiry history
+                // survives, but are hidden from shoppers.
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _sold,
+                  onChanged: (v) => setState(() => _sold = v),
+                  title: const Text('Mark as sold'),
+                  subtitle: const Text(
+                    'Hidden from shoppers, kept for your records.',
+                    style: TextStyle(fontSize: 12),
+                  ),
                 ),
               ],
             ),
@@ -345,6 +458,112 @@ class _CarFormDialogState extends State<_CarFormDialog> {
                 style: const TextStyle(color: Colors.redAccent, fontSize: 12),
               ),
             ),
+        ],
+      ),
+    );
+  }
+
+  /// Extra gallery photos beyond the cover: a horizontal strip of thumbnails
+  /// with a remove button each, plus an "Add photo" tile.
+  Widget _galleryPicker() {
+    final total = _imageAssets.length + _pendingExtraBytes.length;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'More photos ($total/$_maxGalleryPhotos)',
+            style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 76,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (var i = 0; i < _imageAssets.length; i++)
+                  _galleryThumb(
+                    index: i,
+                    child: Image.network(
+                      _imageAssets[i],
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const ColoredBox(
+                        color: AppColors.background,
+                        child: Icon(
+                          Icons.broken_image_outlined,
+                          color: AppColors.textFaint,
+                        ),
+                      ),
+                    ),
+                  ),
+                for (var i = 0; i < _pendingExtraBytes.length; i++)
+                  _galleryThumb(
+                    index: _imageAssets.length + i,
+                    child: Image.memory(
+                      _pendingExtraBytes[i],
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                if (total < _maxGalleryPhotos)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: InkWell(
+                      onTap: _uploading ? null : _pickExtraPhoto,
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        width: 76,
+                        height: 76,
+                        decoration: BoxDecoration(
+                          color: AppColors.background,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: AppColors.textFaint),
+                        ),
+                        child: const Icon(
+                          Icons.add_photo_alternate_outlined,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// One gallery thumbnail with a remove badge in its corner.
+  Widget _galleryThumb({required int index, required Widget child}) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Stack(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(width: 76, height: 76, child: child),
+          ),
+          Positioned(
+            top: 0,
+            right: 0,
+            child: GestureDetector(
+              onTap: _uploading ? null : () => _removeExtraPhoto(index),
+              child: Container(
+                decoration: const BoxDecoration(
+                  color: Colors.black54,
+                  shape: BoxShape.circle,
+                ),
+                padding: const EdgeInsets.all(2),
+                child: const Icon(
+                  Icons.close,
+                  size: 14,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );

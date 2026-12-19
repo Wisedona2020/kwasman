@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../data/sample_data.dart';
 import '../models/car.dart';
+import 'deep_link.dart';
 
 /// Lets a shopper forward a listing to a friend.
 ///
@@ -73,6 +74,9 @@ String _shareText(Car car, {String? number}) {
   }
   buffer
     ..writeln('Condition: ${car.condition}')
+    ..writeln()
+    ..writeln('View photos and details:')
+    ..writeln(DeepLink.forCar(car.id))
     ..writeln()
     ..write('Chat with us on WhatsApp: ')
     ..write(BusinessInfo.whatsappUri(car.whatsappMessage, number: number));

@@ -15,12 +15,36 @@ class Car {
     this.bodyType,
     this.transmission,
     this.fuel,
+    this.imageAssets = const <String>[],
+    this.sold = false,
   });
 
   final String id;
   final String name;
   final String price;
   final String imageAsset;
+
+  /// Additional photos beyond [imageAsset], in display order.
+  ///
+  /// [imageAsset] stays the cover photo so every existing call site (cards,
+  /// share, admin form) keeps working; this list holds the rest of the
+  /// gallery. Empty for listings created before multi-photo support.
+  final List<String> imageAssets;
+
+  /// True once the vehicle has been sold. Sold listings stay in Firestore so
+  /// their enquiry history survives, but are hidden from shoppers by default.
+  final bool sold;
+
+  /// Every photo for this listing, cover first, with blanks and duplicates
+  /// removed. Never empty for a listing that has at least one image.
+  List<String> get allImages {
+    final out = <String>[];
+    for (final img in [imageAsset, ...imageAssets]) {
+      final trimmed = img.trim();
+      if (trimmed.isNotEmpty && !out.contains(trimmed)) out.add(trimmed);
+    }
+    return out;
+  }
 
   /// Pre-filled text sent to WhatsApp when the user taps "Chat on WhatsApp".
   final String whatsappMessage;
@@ -48,6 +72,10 @@ class Car {
   /// Storage) rather than a path into the bundled `assets/` folder.
   bool get hasRemoteImage =>
       imageAsset.startsWith('http://') || imageAsset.startsWith('https://');
+
+  /// True when any photo in the gallery is a Storage URL.
+  bool get hasAnyRemoteImage =>
+      allImages.any((i) => i.startsWith('http://') || i.startsWith('https://'));
 
   /// Everything a search query is matched against, lower-cased once.
   String get _haystack => [
@@ -168,6 +196,8 @@ class Car {
         'bodyType': bodyType,
         'transmission': transmission,
         'fuel': fuel,
+        'imageAssets': imageAssets,
+        'sold': sold,
       };
 
   factory Car.fromMap(Map<String, dynamic> map) {
@@ -190,6 +220,15 @@ class Car {
       bodyType: map['bodyType'] as String?,
       transmission: map['transmission'] as String?,
       fuel: map['fuel'] as String?,
+      // Older documents have no gallery; an absent or malformed value must
+      // not throw, so anything that is not a list becomes an empty gallery.
+      imageAssets: (map['imageAssets'] is List)
+          ? (map['imageAssets'] as List)
+              .whereType<String>()
+              .where((s) => s.trim().isNotEmpty)
+              .toList()
+          : const <String>[],
+      sold: map['sold'] == true,
     );
   }
 
@@ -208,6 +247,8 @@ class Car {
     String? bodyType,
     String? transmission,
     String? fuel,
+    List<String>? imageAssets,
+    bool? sold,
   }) =>
       Car(
         id: id ?? this.id,
@@ -224,5 +265,7 @@ class Car {
         bodyType: bodyType ?? this.bodyType,
         transmission: transmission ?? this.transmission,
         fuel: fuel ?? this.fuel,
+        imageAssets: imageAssets ?? this.imageAssets,
+        sold: sold ?? this.sold,
       );
 }

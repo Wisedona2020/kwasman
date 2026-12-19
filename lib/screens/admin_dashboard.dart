@@ -65,6 +65,19 @@ class _AdminDashboardState extends State<AdminDashboard> {
     _toast('Updated "${updated.name}".');
   }
 
+  /// Flips the sold flag without opening the full form. Sold listings stay in
+  /// Firestore so their enquiry history survives, but vanish from the shopper
+  /// list — which is why this is offered as a one-tap action next to Delete.
+  Future<void> _toggleSold(Car car) async {
+    final updated = car.copyWith(sold: !car.sold);
+    await widget.repository.updateCar(updated);
+    if (!mounted) return;
+    _reload();
+    _toast(updated.sold
+        ? 'Marked "${car.name}" as sold.'
+        : '"${car.name}" is back on sale.');
+  }
+
   Future<void> _delete(Car car) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -235,12 +248,40 @@ class _AdminDashboardState extends State<AdminDashboard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  car.name,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.bold,
-                  ),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        car.name,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    if (car.sold) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.redAccent.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Text(
+                          'SOLD',
+                          style: TextStyle(
+                            color: Colors.redAccent,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -270,6 +311,16 @@ class _AdminDashboardState extends State<AdminDashboard> {
                 ],
               ],
             ),
+          ),
+          IconButton(
+            icon: Icon(
+              car.sold ? Icons.undo : Icons.sell_outlined,
+              color: AppColors.textMuted,
+            ),
+            tooltip: car.sold
+                ? 'Put ${car.name} back on sale'
+                : 'Mark ${car.name} as sold',
+            onPressed: () => _toggleSold(car),
           ),
           IconButton(
             icon: const Icon(Icons.edit, color: AppColors.textMuted),
