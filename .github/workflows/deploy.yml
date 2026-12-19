@@ -156,6 +156,21 @@ jobs:
           cp web/flutter_service_worker.js build/web/flutter_service_worker.js
           echo "Installed custom service worker."
 
+      # Rules are not covered by action-hosting-deploy, so deploy them here.
+      # Without this, edits to storage.rules / firestore.rules never reach
+      # production and uploads fail with permission-denied.
+      - name: Deploy Storage and Firestore rules
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx --yes firebase-tools@13 deploy \
+            --only storage,firestore \
+            --project kwasman-link \
+            --non-interactive
+
       - name: Deploy to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
