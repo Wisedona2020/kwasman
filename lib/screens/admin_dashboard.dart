@@ -32,6 +32,30 @@ class _AdminDashboardState extends State<AdminDashboard> {
   /// the counts are a nice-to-have, never a reason to block the list.
   Map<String, int> _taps = const <String, int>{};
 
+  /// Free-text filter over name / price / description.
+  final _searchController = TextEditingController();
+  String _query = '';
+
+  /// null = show everything, false = on sale only, true = sold only.
+  bool? _soldFilter;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  /// Applies the search box and the sold filter to the loaded list. Reuses
+  /// [Car.matches] so the admin gets the same typo-tolerant search shoppers do.
+  List<Car> _visible(List<Car> cars) {
+    final q = _query.trim();
+    return cars.where((car) {
+      if (_soldFilter != null && car.sold != _soldFilter) return false;
+      if (q.isEmpty) return true;
+      return car.matches(q);
+    }).toList();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -178,11 +202,24 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       'No listings yet. Tap "Add car" to create one.',
                     );
                   }
-                  return ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
-                    itemCount: cars.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (context, i) => _row(cars[i]),
+                  final visible = _visible(cars);
+                  return Column(
+                    children: [
+                      _statsBar(cars),
+                      _filterBar(),
+                      Expanded(
+                        child: visible.isEmpty
+                            ? _message('No listings match your filters.')
+                            : ListView.separated(
+                                padding:
+                                    const EdgeInsets.fromLTRB(12, 4, 12, 88),
+                                itemCount: visible.length,
+                                separatorBuilder: (_, __) =>
+                                    const SizedBox(height: 10),
+                                itemBuilder: (context, i) => _row(visible[i]),
+                              ),
+                      ),
+                    ],
                   );
                 },
               ),
@@ -213,6 +250,111 @@ class _AdminDashboardState extends State<AdminDashboard> {
           ],
         ),
       );
+
+  /// At-a-glance counts so the admin can see the size of the inventory
+  /// without scrolling the whole list.
+  Widget _statsBar(List<Car> cars) {
+    final sold = cars.where((c) => c.sold).length;
+    final onSale = cars.length - sold;
+    final taps = _taps.values.fold<int>(0, (a, b) => a + b);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 4,
+        children: [
+          _stat('$onSale', 'on sale'),
+          _stat('$sold', 'sold'),
+          _stat('$taps', 'enquiries'),
+        ],
+      ),
+    );
+  }
+
+  Widget _stat(String value, String label) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            value,
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+          ),
+        ],
+      );
+
+  /// Search box plus sold/on-sale/all chips.
+  Widget _filterBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: Column(
+        children: [
+          TextField(
+            controller: _searchController,
+            onChanged: (v) => setState(() => _query = v),
+            style: const TextStyle(color: AppColors.textPrimary),
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: 'Search listings',
+              hintStyle: const TextStyle(color: AppColors.textFaint),
+              prefixIcon: const Icon(Icons.search, color: AppColors.textMuted),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.clear, color: AppColors.textMuted),
+                      tooltip: 'Clear search',
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _query = '');
+                      },
+                    ),
+              filled: true,
+              fillColor: AppColors.surface,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              _chip('All', null),
+              const SizedBox(width: 8),
+              _chip('On sale', false),
+              const SizedBox(width: 8),
+              _chip('Sold', true),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(String label, bool? value) {
+    final selected = _soldFilter == value;
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => setState(() => _soldFilter = value),
+      backgroundColor: AppColors.surface,
+      selectedColor: AppColors.brand,
+      labelStyle: TextStyle(
+        color: selected ? AppColors.textPrimary : AppColors.textMuted,
+        fontSize: 13,
+      ),
+      side: BorderSide.none,
+      showCheckmark: false,
+    );
+  }
 
   Widget _message(String text) => Center(
         child: Padding(
