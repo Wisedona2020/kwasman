@@ -47,6 +47,7 @@
     "rules": "firestore.rules"
   },
   "storage": {
+    "bucket": "kwasman-link.firebasestorage.app",
     "rules": "storage.rules"
   }
 }

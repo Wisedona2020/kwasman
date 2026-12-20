@@ -166,8 +166,14 @@ jobs:
           set -euo pipefail
           echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          # Deploy the two targets separately: a failure in one must not
+          # prevent the other from shipping.
           npx --yes firebase-tools@13 deploy \
-            --only storage,firestore \
+            --only firestore \
+            --project kwasman-link \
+            --non-interactive
+          npx --yes firebase-tools@13 deploy \
+            --only storage \
             --project kwasman-link \
             --non-interactive
 
