@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../models/car.dart';
 import '../services/car_repository.dart';
@@ -113,6 +114,30 @@ class _CarFormDialogState extends State<_CarFormDialog> {
     super.dispose();
   }
 
+  /// Ensures the runtime permission the picker needs is granted.
+  ///
+  /// Declaring READ_EXTERNAL_STORAGE in the manifest is not enough: it is a
+  /// dangerous permission, so on API 23-32 it must be requested at runtime or
+  /// the picker opens and immediately returns nothing. Android 13+ uses the
+  /// system photo picker, which needs no permission, so we only ask on older
+  /// releases. Returns true when it is safe to open the picker.
+  Future<bool> _ensurePhotoPermission(ImageSource source) async {
+    if (kIsWeb) return true;
+    // The camera path needs CAMERA; the gallery path needs storage access.
+    final permission =
+        source == ImageSource.camera ? Permission.camera : Permission.photos;
+    var status = await permission.status;
+    if (status.isGranted || status.isLimited) return true;
+    status = await permission.request();
+    if (status.isGranted || status.isLimited) return true;
+    if (!mounted) return false;
+    setState(() => _photoError = status.isPermanentlyDenied
+        ? 'Photo access is blocked. Enable it for Kwasman Links in '
+            'Settings > Apps > Permissions.'
+        : 'Photo access was denied, so no image could be chosen.');
+    return false;
+  }
+
   /// Lets the admin choose a photo from the gallery or camera. The bytes are
   /// held in memory and only uploaded when the form is submitted.
   Future<void> _pickPhoto(ImageSource source) async {
@@ -126,6 +151,7 @@ class _CarFormDialogState extends State<_CarFormDialog> {
           'Use the admin app on a phone, or paste an image URL.');
       return;
     }
+    if (!await _ensurePhotoPermission(source)) return;
     try {
       final picked = await _picker.pickImage(
         source: source,
@@ -163,6 +189,7 @@ class _CarFormDialogState extends State<_CarFormDialog> {
           'A listing can hold up to $_maxGalleryPhotos photos.');
       return;
     }
+    if (!await _ensurePhotoPermission(ImageSource.gallery)) return;
     try {
       final picked = await _picker.pickImage(
         source: ImageSource.gallery,
