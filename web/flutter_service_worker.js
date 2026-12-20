@@ -3,7 +3,7 @@
 // Kwasman Links Ventures — PWA service worker.
 // Cache-first for the app shell so the installed app opens offline.
 
-const CACHE_NAME = 'kwasman-v1';
+const CACHE_NAME = 'kwasman-v2';
 
 // App shell: the minimum needed to boot the Flutter web app.
 const APP_SHELL = [
