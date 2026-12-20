@@ -160,11 +160,28 @@ class _AdminDashboardState extends State<AdminDashboard> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Manage Listings',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+        title: const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Admin Dashboard',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            Text(
+              'Manage listings',
+              style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+            ),
+          ],
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Reload listings',
+            onPressed: () {
+              _reload();
+              _loadTaps();
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.link),
             tooltip: 'Edit business links',
@@ -206,6 +223,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   return Column(
                     children: [
                       _statsBar(cars),
+                      _topPerformers(cars),
                       _filterBar(),
                       Expanded(
                         child: visible.isEmpty
@@ -251,45 +269,163 @@ class _AdminDashboardState extends State<AdminDashboard> {
         ),
       );
 
-  /// At-a-glance counts so the admin can see the size of the inventory
-  /// without scrolling the whole list.
+  /// At-a-glance KPI cards so the admin can read the health of the inventory
+  /// without scrolling the whole list. Laid out as a responsive grid: two
+  /// columns on a phone, four on a wide screen.
   Widget _statsBar(List<Car> cars) {
     final sold = cars.where((c) => c.sold).length;
     final onSale = cars.length - sold;
     final taps = _taps.values.fold<int>(0, (a, b) => a + b);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: Wrap(
-        spacing: 16,
-        runSpacing: 4,
-        children: [
-          _stat('$onSale', 'on sale'),
-          _stat('$sold', 'sold'),
-          _stat('$taps', 'enquiries'),
-        ],
+    final withPhotos = cars.where((c) => c.allImages.isNotEmpty).length;
+    final cards = <Widget>[
+      _kpi('$onSale', 'On sale', Icons.directions_car_outlined, AppColors.brand),
+      _kpi('$sold', 'Sold', Icons.sell_outlined, Colors.redAccent),
+      _kpi('$taps', 'Enquiries', Icons.chat_bubble_outline,
+          AppColors.whatsapp),
+      _kpi('$withPhotos/${cars.length}', 'With photos',
+          Icons.photo_camera_outlined, Colors.lightBlueAccent),
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Four across once there is room; two across on a phone.
+          final columns = constraints.maxWidth >= 720 ? 4 : 2;
+          const gap = 10.0;
+          final width =
+              (constraints.maxWidth - gap * (columns - 1)) / columns;
+          return Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: [
+              for (final card in cards)
+                SizedBox(width: width, child: card),
+            ],
+          );
+        },
       ),
     );
   }
 
-  Widget _stat(String value, String label) => Row(
-        mainAxisSize: MainAxisSize.min,
+  /// A single KPI tile: icon, big number, muted label.
+  Widget _kpi(String value, String label, IconData icon, Color accent) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: accent.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Row(
+            children: [
+              Icon(icon, size: 16, color: accent),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  label,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           Text(
             value,
             style: const TextStyle(
               color: AppColors.textPrimary,
               fontWeight: FontWeight.bold,
-              fontSize: 16,
+              fontSize: 22,
+              height: 1.1,
             ),
           ),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
-          ),
         ],
-      );
+      ),
+    );
+  }
+
+  /// The listings shoppers are actually tapping, ranked. Hidden entirely when
+  /// there is no enquiry data — an empty "top performers" box is noise.
+  Widget _topPerformers(List<Car> cars) {
+    final ranked = cars.where((c) => (_taps[c.id] ?? 0) > 0).toList()
+      ..sort((a, b) => (_taps[b.id] ?? 0).compareTo(_taps[a.id] ?? 0));
+    if (ranked.isEmpty) return const SizedBox.shrink();
+    final top = ranked.take(3).toList();
+    final maxTaps = _taps[top.first.id] ?? 1;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.trending_up, size: 16, color: AppColors.brand),
+                SizedBox(width: 6),
+                Text(
+                  'Most enquired',
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            for (final car in top) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      car.name,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${_taps[car.id]}',
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: LinearProgressIndicator(
+                  value: (_taps[car.id] ?? 0) / maxTaps,
+                  minHeight: 5,
+                  backgroundColor: AppColors.background,
+                  valueColor:
+                      const AlwaysStoppedAnimation<Color>(AppColors.brand),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 
   /// Search box plus sold/on-sale/all chips.
   Widget _filterBar() {
