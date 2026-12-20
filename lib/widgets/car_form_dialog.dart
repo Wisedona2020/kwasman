@@ -142,15 +142,6 @@ class _CarFormDialogState extends State<_CarFormDialog> {
   /// held in memory and only uploaded when the form is submitted.
   Future<void> _pickPhoto(ImageSource source) async {
     setState(() => _photoError = null);
-    // image_picker has no web implementation: pickImage() throws
-    // UnimplementedError there, which would read as a broken form rather than
-    // a missing feature. Say so instead.
-    if (kIsWeb) {
-      setState(() => _photoError =
-          'Photo upload is not available on the web yet. '
-          'Use the admin app on a phone, or paste an image URL.');
-      return;
-    }
     if (!await _ensurePhotoPermission(source)) return;
     try {
       final picked = await _picker.pickImage(
@@ -178,12 +169,6 @@ class _CarFormDialogState extends State<_CarFormDialog> {
   /// save, same as the cover, so Cancel leaves no orphaned files.
   Future<void> _pickExtraPhoto() async {
     setState(() => _photoError = null);
-    if (kIsWeb) {
-      setState(() => _photoError =
-          'Photo upload is not available on the web yet. '
-          'Use the admin app on a phone, or paste an image URL.');
-      return;
-    }
     if (_imageAssets.length + _pendingExtraBytes.length >= _maxGalleryPhotos) {
       setState(() => _photoError =
           'A listing can hold up to $_maxGalleryPhotos photos.');
