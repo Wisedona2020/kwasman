@@ -15,9 +15,13 @@ service cloud.firestore {
     // AdminService.adminEmails in lib/services/admin_service.dart.
     // NOTE: no `email_verified` check here — see storage.rules. Google sign-in
     // does not reliably set that claim, which denied every admin write.
+    // NOTE: the email is lowercased before comparing — see storage.rules.
+    // Google ID tokens carry the address in its original mixed case, so a
+    // case-sensitive match denied admin writes.
     function isAdmin() {
       return request.auth != null
-        && request.auth.token.email in [
+        && request.auth.token.email != null
+        && request.auth.token.email.lower() in [
              'kwasmanapparel@gmail.com'
            ];
     }
