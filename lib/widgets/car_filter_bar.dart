@@ -11,6 +11,16 @@ enum CarSort {
 
   const CarSort(this.label);
   final String label;
+
+  /// Label to show for this sort in [category].
+  ///
+  /// "Newest first" orders by model year, which only Cars have — for perfumes,
+  /// clothes and phones every year is null, so the label would promise an
+  /// ordering the list cannot deliver. Those sections get a plain label.
+  String labelFor(String? category) =>
+      this == CarSort.newest && category != null && category != 'Cars'
+          ? 'Default order'
+          : label;
 }
 
 /// Price bands offered as filter chips. [maxMinor] is exclusive.
@@ -99,7 +109,10 @@ class CarFilterBar extends StatelessWidget {
                     ),
                     items: [
                       for (final s in CarSort.values)
-                        DropdownMenuItem(value: s, child: Text(s.label)),
+                        DropdownMenuItem(
+                          value: s,
+                          child: Text(s.labelFor(category)),
+                        ),
                     ],
                     onChanged: (v) {
                       if (v != null) onSortChanged(v);

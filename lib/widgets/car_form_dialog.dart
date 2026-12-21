@@ -100,7 +100,11 @@ class _CarFormDialogState extends State<_CarFormDialog> {
     _transmission = TextEditingController(text: c?.transmission ?? '');
     _fuel = TextEditingController(text: c?.fuel ?? '');
     _condition = c?.condition ?? 'Used';
-    _category = c?.category ?? 'Cars';
+    // A listing saved with a category that is no longer in [kCategories]
+    // (e.g. a renamed section) would make the dropdown throw, because its
+    // value must match one of the items. Fall back to the default instead.
+    final saved = c?.category ?? 'Cars';
+    _category = kCategories.contains(saved) ? saved : 'Cars';
   }
 
   @override
@@ -250,6 +254,9 @@ class _CarFormDialogState extends State<_CarFormDialog> {
     // Preserve the id on edit; derive a stable slug on create.
     final id = existing?.id ?? CarRepository.slugFor(name);
 
+    // Vehicle attributes are only collected for the Cars section.
+    final isCar = _category == 'Cars';
+
     var imageRef = _imageAsset;
 
     // Upload the newly picked photo now that we know the listing is real.
@@ -323,15 +330,20 @@ class _CarFormDialogState extends State<_CarFormDialog> {
       whatsappMessage: _whatsapp.text.trim().isEmpty
           ? 'Hello I am interested in $name'
           : _whatsapp.text.trim(),
-      year: int.tryParse(_year.text.trim()),
+      // Vehicle attributes are only collected for the Cars section, so a
+      // listing moved to another section must not keep stale car data from
+      // a previous edit — a perfume with a mileage reads as a bug.
+      year: isCar ? int.tryParse(_year.text.trim()) : null,
       condition: _condition,
       category: _category,
-      mileage: _mileage.text.trim().isEmpty ? null : _mileage.text.trim(),
-      make: _optional(_make),
-      model: _optional(_model),
-      bodyType: _optional(_bodyType),
-      transmission: _optional(_transmission),
-      fuel: _optional(_fuel),
+      mileage: isCar && _mileage.text.trim().isNotEmpty
+          ? _mileage.text.trim()
+          : null,
+      make: isCar ? _optional(_make) : null,
+      model: isCar ? _optional(_model) : null,
+      bodyType: isCar ? _optional(_bodyType) : null,
+      transmission: isCar ? _optional(_transmission) : null,
+      fuel: isCar ? _optional(_fuel) : null,
     );
 
     Navigator.pop(context, car);
