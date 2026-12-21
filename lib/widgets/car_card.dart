@@ -51,10 +51,15 @@ class CarCard extends StatelessWidget {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
-                child: CarImage(
-                  car: car,
-                  height: 110,
-                  width: double.infinity,
+                // 16:10 scales with the card width, so the photo keeps a
+                // natural car-photo shape on every screen instead of being
+                // cropped into a fixed-height strip.
+                child: AspectRatio(
+                  aspectRatio: 16 / 10,
+                  child: CarImage(
+                    car: car,
+                    width: double.infinity,
+                  ),
                 ),
               ),
               Positioned(

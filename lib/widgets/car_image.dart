@@ -32,7 +32,11 @@ class CarImage extends StatelessWidget {
         fit: fit,
         // Decode at display size instead of full resolution. A 4000px phone
         // photo decoded into a 300px card wastes ~95% of the memory and CPU.
-        cacheWidth: width == null ? null : (width! * 2).round(),
+        // `width` is often `double.infinity` (fill the parent), which cannot
+        // be used as a cache hint, so only finite widths are passed through.
+        cacheWidth: (width != null && width!.isFinite)
+            ? (width! * 2).round()
+            : null,
         // Storage URLs are immutable per upload, so caching is safe.
         errorBuilder: (_, __, ___) => _placeholder(),
         loadingBuilder: (context, child, progress) {

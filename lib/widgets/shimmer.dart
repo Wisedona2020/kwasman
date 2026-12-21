@@ -99,7 +99,12 @@ class CarCardSkeleton extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ShimmerBox(height: 110, radius: 10),
+            // Matches CarCard's 16:10 photo box so the skeleton and the
+            // loaded card are the same height.
+            AspectRatio(
+              aspectRatio: 16 / 10,
+              child: ShimmerBox(height: double.infinity, radius: 10),
+            ),
             SizedBox(height: 10),
             ShimmerBox(height: 18, width: 180),
             SizedBox(height: 8),
