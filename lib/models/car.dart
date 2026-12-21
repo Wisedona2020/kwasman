@@ -1,4 +1,15 @@
-/// A vehicle listing shown on the home screen.
+/// Shop sections a listing can belong to, in the order they appear in the
+/// category picker. `Cars` is first and is the default for every listing
+/// created before multi-category support.
+const List<String> kCategories = <String>[
+  'Cars',
+  'Perfumes',
+  'Clothes',
+  'Phones & Electronics',
+];
+
+/// A listing shown on the home screen — a vehicle, or any other item the shop
+/// sells (perfumes, clothes, phones and electronics).
 class Car {
   const Car({
     required this.id,
@@ -8,6 +19,7 @@ class Car {
     required this.whatsappMessage,
     this.year,
     this.condition = 'Used',
+    this.category = 'Cars',
     this.mileage,
     this.priceMinor,
     this.make,
@@ -51,6 +63,12 @@ class Car {
 
   final int? year;
   final String condition;
+
+  /// Top-level shop section this listing belongs to, e.g. `Cars`, `Perfumes`,
+  /// `Clothes`, `Phones & Electronics`. Defaults to `Cars` so every listing
+  /// created before multi-category support keeps showing under Cars.
+  final String category;
+
   final String? mileage;
 
   /// Price in minor units (pesewas), e.g. `GHS 120,000` -> `12000000`.
@@ -82,6 +100,7 @@ class Car {
         name,
         price,
         condition,
+        category,
         if (year != null) '$year',
         if (mileage != null) mileage!,
         if (make != null) make!,
@@ -189,6 +208,7 @@ class Car {
         'whatsappMessage': whatsappMessage,
         'year': year,
         'condition': condition,
+        'category': category,
         'mileage': mileage,
         'priceMinor': priceMinor ?? parsePriceMinor(price),
         'make': make,
@@ -210,6 +230,7 @@ class Car {
       whatsappMessage: (map['whatsappMessage'] ?? '') as String,
       year: (map['year'] as num?)?.toInt(),
       condition: (map['condition'] ?? 'Used') as String,
+      category: (map['category'] ?? 'Cars') as String,
       mileage: map['mileage'] as String?,
       // Older documents have no priceMinor; derive it from the display price
       // so sorting works without a data migration.
@@ -240,6 +261,7 @@ class Car {
     String? whatsappMessage,
     int? year,
     String? condition,
+    String? category,
     String? mileage,
     int? priceMinor,
     String? make,
@@ -258,6 +280,7 @@ class Car {
         whatsappMessage: whatsappMessage ?? this.whatsappMessage,
         year: year ?? this.year,
         condition: condition ?? this.condition,
+        category: category ?? this.category,
         mileage: mileage ?? this.mileage,
         priceMinor: priceMinor ?? this.priceMinor,
         make: make ?? this.make,

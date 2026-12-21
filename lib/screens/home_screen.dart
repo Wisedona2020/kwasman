@@ -47,6 +47,9 @@ class _HomeScreenState extends State<HomeScreen> {
   String _query = '';
   CarSort _sort = CarSort.newest;
   String? _condition;
+
+  /// Selected shop section, or null for "All".
+  String? _category;
   PriceBand? _priceBand;
   bool _savedOnly = false;
 
@@ -165,6 +168,7 @@ class _HomeScreenState extends State<HomeScreen> {
       // sale, so they never appear in the shopper's list.
       if (c.sold) return false;
       if (!c.matches(_query)) return false;
+      if (_category != null && c.category != _category) return false;
       if (_condition != null && c.condition != _condition) return false;
       if (_priceBand != null && !_priceBand!.accepts(c.priceMinor)) {
         return false;
@@ -195,8 +199,11 @@ class _HomeScreenState extends State<HomeScreen> {
   /// then same body type, then same condition. Ties keep the caller's order so
   /// the suggestion list is stable between rebuilds.
   List<Car> _similarTo(Car car, List<Car> pool) {
+    // Same section only: suggesting a perfume under a car (or vice versa)
+    // reads as a bug to a shopper, and the shared-attribute scoring below
+    // would never match them anyway.
     final candidates = pool
-        .where((c) => c.id != car.id && !c.sold)
+        .where((c) => c.id != car.id && !c.sold && c.category == car.category)
         .toList();
     if (candidates.isEmpty) return const <Car>[];
 
@@ -230,6 +237,22 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     final list = seen.toList()..sort();
     return list;
+  }
+
+  /// Sections present in the listings, in the canonical [kCategories] order so
+  /// the chips never reshuffle between rebuilds.
+  List<String> _categoriesIn(List<Car> cars) {
+    final seen = <String>{};
+    for (final c in cars) {
+      final cat = c.category.trim();
+      if (cat.isNotEmpty) seen.add(cat);
+    }
+    final ordered = kCategories.where(seen.contains).toList();
+    // Any custom section an admin typed in that is not in the canonical list
+    // still gets a chip, appended alphabetically.
+    final extras = seen.where((c) => !kCategories.contains(c)).toList()
+      ..sort();
+    return [...ordered, ...extras];
   }
 
   Future<void> _openAdmin() async {
@@ -335,12 +358,17 @@ class _HomeScreenState extends State<HomeScreen> {
           if (showingSamples) _sampleDataNotice(),
           _searchField(),
           _recentlyViewedRow(all, settings.whatsappNumber),
-          _sectionTitle('Featured Cars'),
+          _sectionTitle(_category == null
+              ? 'Featured Listings'
+              : 'Featured ${_category!}'),
           CarFilterBar(
             sort: _sort,
             condition: _condition,
             priceBand: _priceBand,
             conditions: _conditionsIn(all),
+            category: _category,
+            categories: _categoriesIn(all),
+            onCategoryChanged: (v) => setState(() => _category = v),
             onSortChanged: (v) => setState(() => _sort = v),
             onConditionChanged: (v) => setState(() => _condition = v),
             onPriceBandChanged: (v) => setState(() => _priceBand = v),
@@ -500,7 +528,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              'Saved cars (${_favourites.count})',
+              'Saved listings (${_favourites.count})',
               style: const TextStyle(color: AppColors.textPrimary),
             ),
           ),

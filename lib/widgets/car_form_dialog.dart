@@ -47,6 +47,9 @@ class _CarFormDialogState extends State<_CarFormDialog> {
   late final TextEditingController _fuel;
   late String _condition;
 
+  /// Shop section this listing belongs to.
+  late String _category;
+
   /// Current photo reference: either a bundled asset path or a Storage URL.
   late String _imageAsset;
 
@@ -97,6 +100,7 @@ class _CarFormDialogState extends State<_CarFormDialog> {
     _transmission = TextEditingController(text: c?.transmission ?? '');
     _fuel = TextEditingController(text: c?.fuel ?? '');
     _condition = c?.condition ?? 'Used';
+    _category = c?.category ?? 'Cars';
   }
 
   @override
@@ -321,6 +325,7 @@ class _CarFormDialogState extends State<_CarFormDialog> {
           : _whatsapp.text.trim(),
       year: int.tryParse(_year.text.trim()),
       condition: _condition,
+      category: _category,
       mileage: _mileage.text.trim().isEmpty ? null : _mileage.text.trim(),
       make: _optional(_make),
       model: _optional(_model),
@@ -348,18 +353,39 @@ class _CarFormDialogState extends State<_CarFormDialog> {
               children: [
                 _field(_name, 'Name', required: true),
                 _field(_price, 'Price', required: true, hint: 'GHS 120,000'),
+                const SizedBox(height: 8),
+                // Category comes first: it decides which of the fields below
+                // are relevant, so picking it before typing anything else
+                // keeps the form short for perfumes, clothes and phones.
+                DropdownButtonFormField<String>(
+                  initialValue: _category,
+                  dropdownColor: AppColors.surface,
+                  decoration: const InputDecoration(labelText: 'Category'),
+                  items: [
+                    for (final c in kCategories)
+                      DropdownMenuItem(value: c, child: Text(c)),
+                  ],
+                  onChanged: (v) => setState(() => _category = v ?? 'Cars'),
+                ),
+                const SizedBox(height: 8),
                 _photoPicker(),
                 _galleryPicker(),
-                _field(_year, 'Year', keyboard: TextInputType.number),
-                _field(_mileage, 'Mileage', hint: '48,000 km'),
-                // Structured attributes: these are what the search box and
-                // the price/condition filters match against, so filling them
-                // in makes the listing findable.
-                _field(_make, 'Make', hint: 'Toyota'),
-                _field(_model, 'Model', hint: 'Corolla'),
-                _field(_bodyType, 'Body type', hint: 'Sedan'),
-                _field(_transmission, 'Transmission', hint: 'Automatic'),
-                _field(_fuel, 'Fuel', hint: 'Petrol'),
+                // Vehicle attributes only make sense for the Cars section.
+                // They are optional everywhere, so hiding them for other
+                // categories loses no data — it just stops the admin being
+                // asked for a car's mileage when adding a perfume.
+                if (_category == 'Cars') ...[
+                  _field(_year, 'Year', keyboard: TextInputType.number),
+                  _field(_mileage, 'Mileage', hint: '48,000 km'),
+                  // Structured attributes: these are what the search box and
+                  // the price/condition filters match against, so filling
+                  // them in makes the listing findable.
+                  _field(_make, 'Make', hint: 'Toyota'),
+                  _field(_model, 'Model', hint: 'Corolla'),
+                  _field(_bodyType, 'Body type', hint: 'Sedan'),
+                  _field(_transmission, 'Transmission', hint: 'Automatic'),
+                  _field(_fuel, 'Fuel', hint: 'Petrol'),
+                ],
                 _field(_whatsapp, 'WhatsApp message',
                     hint: 'Hello I want ...'),
                 const SizedBox(height: 8),

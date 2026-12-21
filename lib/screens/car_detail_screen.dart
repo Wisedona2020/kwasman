@@ -73,7 +73,7 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
             button: true,
             label: 'Share ${car.name}',
             child: IconButton(
-              tooltip: 'Share this car',
+              tooltip: 'Share this listing',
               icon: const Icon(Icons.share),
               onPressed: () =>
                   shareCarChooser(context, car, number: widget.whatsappNumber),
@@ -115,14 +115,16 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
                 ],
                 const SizedBox(height: 16),
                 _specTable(car),
-                if (!car.sold && (car.priceMinor ?? 0) > 0) ...[
+                if (!car.sold &&
+                    car.category == 'Cars' &&
+                    (car.priceMinor ?? 0) > 0) ...[
                   const SizedBox(height: 16),
                   FinanceCalculator(priceMinor: car.priceMinor),
                 ],
                 if (widget.similar.isNotEmpty) ...[
                   const SizedBox(height: 22),
                   const Text(
-                    'Similar cars',
+                    'Similar listings',
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -196,15 +198,20 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
   }
 
   Widget _specTable(Car car) {
+    // Vehicle attributes are only meaningful for the Cars section; a perfume
+    // with a stray mileage value should not show a "Mileage" row.
+    final isCar = car.category == 'Cars';
     final rows = <MapEntry<String, String>>[
-      if (car.make != null) MapEntry('Make', car.make!),
-      if (car.model != null) MapEntry('Model', car.model!),
-      if (car.year != null) MapEntry('Year', '${car.year}'),
+      MapEntry('Category', car.category),
+      if (isCar && car.make != null) MapEntry('Make', car.make!),
+      if (isCar && car.model != null) MapEntry('Model', car.model!),
+      if (isCar && car.year != null) MapEntry('Year', '${car.year}'),
       MapEntry('Condition', car.condition),
-      if (car.mileage != null) MapEntry('Mileage', car.mileage!),
-      if (car.bodyType != null) MapEntry('Body type', car.bodyType!),
-      if (car.transmission != null) MapEntry('Transmission', car.transmission!),
-      if (car.fuel != null) MapEntry('Fuel', car.fuel!),
+      if (isCar && car.mileage != null) MapEntry('Mileage', car.mileage!),
+      if (isCar && car.bodyType != null) MapEntry('Body type', car.bodyType!),
+      if (isCar && car.transmission != null)
+        MapEntry('Transmission', car.transmission!),
+      if (isCar && car.fuel != null) MapEntry('Fuel', car.fuel!),
     ];
 
     return Container(
@@ -320,7 +327,7 @@ class _FavouriteAction extends StatelessWidget {
               ? 'Remove ${car.name} from saved'
               : 'Save ${car.name}',
           child: IconButton(
-            tooltip: saved ? 'Remove from saved' : 'Save this car',
+            tooltip: saved ? 'Remove from saved' : 'Save this listing',
             icon: Icon(
               saved ? Icons.favorite : Icons.favorite_border,
               color: saved ? Colors.redAccent : Colors.white,

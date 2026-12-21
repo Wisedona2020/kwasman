@@ -46,11 +46,23 @@ class CarFilterBar extends StatelessWidget {
     required this.onSortChanged,
     required this.onConditionChanged,
     required this.onPriceBandChanged,
+    this.category,
+    this.categories = const <String>[],
+    this.onCategoryChanged,
   });
 
   final CarSort sort;
   final String? condition;
   final PriceBand? priceBand;
+
+  /// Selected shop section, or null for "All".
+  final String? category;
+
+  /// Sections actually present in the current listings, so the chips never
+  /// offer a section that matches nothing.
+  final List<String> categories;
+
+  final ValueChanged<String?>? onCategoryChanged;
 
   /// Conditions actually present in the current listings, so the chips never
   /// offer a filter that matches nothing.
@@ -60,7 +72,8 @@ class CarFilterBar extends StatelessWidget {
   final ValueChanged<String?> onConditionChanged;
   final ValueChanged<PriceBand?> onPriceBandChanged;
 
-  bool get _hasActiveFilter => condition != null || priceBand != null;
+  bool get _hasActiveFilter =>
+      condition != null || priceBand != null || category != null;
 
   @override
   Widget build(BuildContext context) {
@@ -99,11 +112,38 @@ class CarFilterBar extends StatelessWidget {
                   onPressed: () {
                     onConditionChanged(null);
                     onPriceBandChanged(null);
+                    onCategoryChanged?.call(null);
                   },
                   child: const Text('Clear'),
                 ),
             ],
           ),
+          if (categories.length > 1)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: FilterChip(
+                      label: const Text('All'),
+                      selected: category == null,
+                      onSelected: (_) => onCategoryChanged?.call(null),
+                    ),
+                  ),
+                  for (final c in categories)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: FilterChip(
+                        label: Text(c),
+                        selected: category == c,
+                        onSelected: (on) =>
+                            onCategoryChanged?.call(on ? c : null),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           if (conditions.length > 1)
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,

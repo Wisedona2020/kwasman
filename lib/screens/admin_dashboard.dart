@@ -39,6 +39,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
   /// null = show everything, false = on sale only, true = sold only.
   bool? _soldFilter;
 
+  /// null = every section, otherwise the section being managed.
+  String? _categoryFilter;
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -51,6 +54,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
     final q = _query.trim();
     return cars.where((car) {
       if (_soldFilter != null && car.sold != _soldFilter) return false;
+      if (_categoryFilter != null && car.category != _categoryFilter) {
+        return false;
+      }
       if (q.isEmpty) return true;
       return car.matches(q);
     }).toList();
@@ -194,7 +200,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
         backgroundColor: AppColors.brand,
         foregroundColor: AppColors.textPrimary,
         icon: const Icon(Icons.add),
-        label: const Text('Add car'),
+        label: const Text('Add listing'),
       ),
       body: ListenableBuilder(
         listenable: widget.repository,
@@ -216,7 +222,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   final cars = snap.data ?? const <Car>[];
                   if (cars.isEmpty) {
                     return _message(
-                      'No listings yet. Tap "Add car" to create one.',
+                      'No listings yet. Tap "Add listing" to create one.',
                     );
                   }
                   final visible = _visible(cars);
@@ -470,7 +476,40 @@ class _AdminDashboardState extends State<AdminDashboard> {
               _chip('Sold', true),
             ],
           ),
+          const SizedBox(height: 8),
+          // Section chips, so the admin can work one category at a time
+          // instead of scrolling a mixed list of cars and perfumes.
+          SizedBox(
+            height: 34,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                _categoryChip('All sections', null),
+                for (final c in kCategories) _categoryChip(c, c),
+              ],
+            ),
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _categoryChip(String label, String? value) {
+    final selected = _categoryFilter == value;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        onSelected: (_) => setState(() => _categoryFilter = value),
+        backgroundColor: AppColors.surface,
+        selectedColor: AppColors.brand,
+        labelStyle: TextStyle(
+          color: selected ? AppColors.textPrimary : AppColors.textMuted,
+          fontSize: 12,
+        ),
+        side: BorderSide.none,
+        showCheckmark: false,
       ),
     );
   }
