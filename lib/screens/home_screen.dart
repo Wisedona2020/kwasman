@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -7,6 +9,7 @@ import '../services/admin_service.dart';
 import '../services/auth_service.dart';
 import '../models/site_settings.dart';
 import '../services/car_repository.dart';
+import '../services/deep_link.dart';
 import '../services/favourites_store.dart';
 import '../services/recently_viewed_store.dart';
 import '../services/settings_repository.dart';
@@ -59,19 +62,82 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _loadingMore = false;
   bool _noMoreCars = false;
 
+  /// Subscription to links that arrive while the app is already running.
+  StreamSubscription<String>? _linkSub;
+
+  /// Latest settings seen by the stream, so a deep link opened before the
+  /// first build still gets the configured WhatsApp number.
+  String? _whatsappNumber;
+
   @override
   void initState() {
     super.initState();
     _favourites.load();
     _recentlyViewed.load();
+    _listenForDeepLinks();
   }
 
   @override
   void dispose() {
+    _linkSub?.cancel();
     _searchController.dispose();
     _favourites.dispose();
     _recentlyViewed.dispose();
     super.dispose();
+  }
+
+  /// Opens the listing a shared link points at, on cold start and on every
+  /// link tapped afterwards.
+  ///
+  /// The listing is looked up by id once the first page has loaded, so a link
+  /// to a car that is not on page one still resolves — [CarRepository.fetchCars]
+  /// is the fallback when the live stream has not delivered it yet.
+  void _listenForDeepLinks() {
+    DeepLink.initialCarId().then((id) {
+      if (id != null) _openCarById(id);
+    });
+    _linkSub = DeepLink.carIdStream().listen(_openCarById);
+  }
+
+  Future<void> _openCarById(String id) async {
+    if (!mounted) return;
+    var pool = _moreCars.isEmpty ? await _repository.fetchCars() : _moreCars;
+    if (!mounted) return;
+    final match = pool.where((c) => c.id == id).firstOrNull;
+    if (match == null) {
+      // The link may point at a listing outside the loaded page; ask the
+      // repository for the whole set before giving up.
+      pool = await _repository.fetchCars();
+      if (!mounted) return;
+    }
+    final car = pool.where((c) => c.id == id).firstOrNull;
+    if (car == null) {
+      _toast('That listing is no longer available.');
+      return;
+    }
+    _openCar(car, pool);
+  }
+
+  /// Pushes the detail screen for [car], suggesting others from [pool].
+  void _openCar(Car car, List<Car> pool) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CarDetailScreen(
+          car: car,
+          favourites: _favourites,
+          recentlyViewed: _recentlyViewed,
+          whatsappNumber: _whatsappNumber,
+          similar: _similarTo(car, pool),
+        ),
+      ),
+    );
+  }
+
+  void _toast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   /// Loads the next page after the last listing currently shown.
@@ -209,6 +275,8 @@ class _HomeScreenState extends State<HomeScreen> {
         stream: _settingsStream,
         builder: (context, settingsSnap) {
           final settings = settingsSnap.data ?? SiteSettings.empty;
+          // Remembered for deep links, which can fire before this build.
+          _whatsappNumber = settings.whatsappNumber;
           return StreamBuilder<List<Car>>(
             stream: _carsStream,
             builder: (context, snap) {
@@ -261,7 +329,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // installed PWAs (the web viewport is edge-to-edge).
     final insets = MediaQuery.paddingOf(context);
     return ListView(
-        padding: EdgeInsets.only(bottom: insets.bottom),
+        padding: EdgeInsets.only(top: insets.top, bottom: insets.bottom),
         children: [
           const BannerCarousel(assets: bannerAssets),
           if (showingSamples) _sampleDataNotice(),
@@ -374,17 +442,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 itemBuilder: (context, i) {
                   final car = cars[i];
                   return GestureDetector(
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => CarDetailScreen(
-                          car: car,
-                          favourites: _favourites,
-                          recentlyViewed: _recentlyViewed,
-                          whatsappNumber: whatsappNumber,
-                          similar: _similarTo(car, all),
-                        ),
-                      ),
-                    ),
+                    onTap: () => _openCar(car, all),
                     child: SizedBox(
                       width: 150,
                       child: Column(

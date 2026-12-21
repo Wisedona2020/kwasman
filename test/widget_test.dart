@@ -3,7 +3,9 @@ import 'package:flutter_firebase_app/models/car.dart';
 import 'package:flutter_firebase_app/models/site_settings.dart';
 import 'package:flutter_firebase_app/services/admin_service.dart';
 import 'package:flutter_firebase_app/services/car_repository.dart';
+import 'package:flutter_firebase_app/services/deep_link.dart';
 import 'package:flutter_firebase_app/widgets/car_filter_bar.dart';
+import 'package:flutter_firebase_app/widgets/finance_calculator.dart';
 
 void main() {
   group('Car', () {
@@ -238,6 +240,116 @@ void main() {
       expect(round.whatsappNumber, original.whatsappNumber);
       expect(round.facebookUrl, original.facebookUrl);
       expect(round.instagramUrl, isNull);
+    });
+  });
+
+  group('DeepLink', () {
+    test('forCar builds the shareable listing URL', () {
+      expect(DeepLink.forCar('toyota-corolla'), 'https://kwasman.web.app/car/toyota-corolla');
+    });
+
+    test('carIdFrom reads a full URL', () {
+      expect(
+        DeepLink.carIdFrom('https://kwasman.web.app/car/toyota-corolla'),
+        'toyota-corolla',
+      );
+    });
+
+    test('carIdFrom reads a path-only form', () {
+      expect(DeepLink.carIdFrom('/car/toyota-corolla'), 'toyota-corolla');
+    });
+
+    test('carIdFrom reads the Flutter web hash form', () {
+      expect(
+        DeepLink.carIdFrom('https://kwasman.web.app/#/car/toyota-corolla'),
+        'toyota-corolla',
+      );
+    });
+
+    test('carIdFrom decodes a percent-encoded id', () {
+      expect(DeepLink.carIdFrom('/car/toyota%20corolla'), 'toyota corolla');
+    });
+
+    test('carIdFrom ignores URLs that are not listing links', () {
+      expect(DeepLink.carIdFrom('https://kwasman.web.app/'), isNull);
+      expect(DeepLink.carIdFrom('https://kwasman.web.app/about'), isNull);
+      expect(DeepLink.carIdFrom('https://kwasman.web.app/car/'), isNull);
+    });
+
+    test('carIdFrom tolerates null, blank and unparseable input', () {
+      expect(DeepLink.carIdFrom(null), isNull);
+      expect(DeepLink.carIdFrom('   '), isNull);
+      expect(DeepLink.carIdFrom('http://[::1'), isNull);
+    });
+
+    test('forCar and carIdFrom round-trip', () {
+      expect(DeepLink.carIdFrom(DeepLink.forCar('toyota-corolla-2020')), 'toyota-corolla-2020');
+    });
+  });
+
+  group('monthlyInstalmentMinor', () {
+    test('matches the standard amortising formula', () {
+      // GHS 100,000 over 36 months at 24% p.a. -> GHS 3,923.29/month.
+      expect(
+        monthlyInstalmentMinor(
+          principalMinor: 10000000,
+          months: 36,
+          annualRatePercent: 24,
+        ),
+        392329,
+      );
+    });
+
+    test('zero interest degenerates to principal / months', () {
+      expect(
+        monthlyInstalmentMinor(
+          principalMinor: 1200000,
+          months: 12,
+          annualRatePercent: 0,
+        ),
+        100000,
+      );
+    });
+
+    test('longer terms lower the monthly payment', () {
+      final short = monthlyInstalmentMinor(
+        principalMinor: 10000000,
+        months: 12,
+        annualRatePercent: 24,
+      )!;
+      final long = monthlyInstalmentMinor(
+        principalMinor: 10000000,
+        months: 60,
+        annualRatePercent: 24,
+      )!;
+      expect(long, lessThan(short));
+    });
+
+    test('returns null when there is nothing to finance', () {
+      expect(
+        monthlyInstalmentMinor(
+          principalMinor: 0,
+          months: 36,
+          annualRatePercent: 24,
+        ),
+        isNull,
+      );
+      expect(
+        monthlyInstalmentMinor(
+          principalMinor: -500,
+          months: 36,
+          annualRatePercent: 24,
+        ),
+        isNull,
+      );
+      expect(
+        monthlyInstalmentMinor(
+          principalMinor: 10000000,
+          months: 0,
+          annualRatePercent: 24,
+        ),
+        isNull,
+      );
     });
   });
 }

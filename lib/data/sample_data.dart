@@ -41,35 +41,147 @@ class BusinessInfo {
       '${Uri.encodeComponent('$name, $address')}&output=embed';
 }
 
-/// Placeholder listings. Replace with data from Firestore once wired up.
+/// Placeholder listings shown when Firestore is empty or unreachable.
+///
+/// Photos are remote URLs (Unsplash CDN) rather than bundled assets so the
+/// shop looks populated on first launch without shipping megabytes of JPEGs
+/// in the app bundle. [CarImage] renders http(s) URLs through
+/// `Image.network`, and falls back to the "photo coming soon" placeholder if
+/// a URL ever fails to load.
 const List<Car> sampleCars = <Car>[
   Car(
     id: 'corolla-2020',
     name: 'Toyota Corolla 2020',
     price: 'GHS 120,000',
-    imageAsset: 'assets/images/corolla.jpg',
+    imageAsset:
+        'https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1200&q=80',
+    imageAssets: <String>[
+      'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=1200&q=80',
+      'https://images.unsplash.com/photo-1494976388531-d1058494cdd8?auto=format&fit=crop&w=1200&q=80',
+    ],
     whatsappMessage: 'Hello I want Toyota Corolla 2020',
     year: 2020,
     condition: 'Used',
     mileage: '48,000 km',
+    priceMinor: 12000000,
+    make: 'Toyota',
+    model: 'Corolla',
+    bodyType: 'Sedan',
+    transmission: 'Automatic',
+    fuel: 'Petrol',
   ),
   Car(
     id: 'rangerover-sport',
     name: 'Range Rover Sport',
     price: 'GHS 350,000',
-    imageAsset: 'assets/images/rangerover.jpg',
+    imageAsset:
+        'https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?auto=format&fit=crop&w=1200&q=80',
+    imageAssets: <String>[
+      'https://images.unsplash.com/photo-1606664515524-ed2f786a0bd6?auto=format&fit=crop&w=1200&q=80',
+      'https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?auto=format&fit=crop&w=1200&q=80',
+    ],
     whatsappMessage: 'Hello I am interested in Range Rover Sport',
     year: 2019,
     condition: 'Used',
     mileage: '62,000 km',
+    priceMinor: 35000000,
+    make: 'Land Rover',
+    model: 'Range Rover Sport',
+    bodyType: 'SUV',
+    transmission: 'Automatic',
+    fuel: 'Petrol',
+  ),
+  Car(
+    id: 'hyundai-elantra-2021',
+    name: 'Hyundai Elantra 2021',
+    price: 'GHS 145,000',
+    imageAsset:
+        'https://images.unsplash.com/photo-1550355291-bbee04a92027?auto=format&fit=crop&w=1200&q=80',
+    imageAssets: <String>[
+      'https://images.unsplash.com/photo-1502877338535-766e1452684a?auto=format&fit=crop&w=1200&q=80',
+    ],
+    whatsappMessage: 'Hello I am interested in Hyundai Elantra 2021',
+    year: 2021,
+    condition: 'Used',
+    mileage: '31,000 km',
+    priceMinor: 14500000,
+    make: 'Hyundai',
+    model: 'Elantra',
+    bodyType: 'Sedan',
+    transmission: 'Automatic',
+    fuel: 'Petrol',
+  ),
+  Car(
+    id: 'honda-crv-2019',
+    name: 'Honda CR-V 2019',
+    price: 'GHS 168,000',
+    imageAsset:
+        'https://images.unsplash.com/photo-1568844293986-8d0400bd4745?auto=format&fit=crop&w=1200&q=80',
+    imageAssets: <String>[
+      'https://images.unsplash.com/photo-1583121274602-3e2820c69888?auto=format&fit=crop&w=1200&q=80',
+    ],
+    whatsappMessage: 'Hello I am interested in Honda CR-V 2019',
+    year: 2019,
+    condition: 'Used',
+    mileage: '55,000 km',
+    priceMinor: 16800000,
+    make: 'Honda',
+    model: 'CR-V',
+    bodyType: 'SUV',
+    transmission: 'Automatic',
+    fuel: 'Petrol',
+  ),
+  Car(
+    id: 'toyota-hilux-2020',
+    name: 'Toyota Hilux 2020',
+    price: 'GHS 210,000',
+    imageAsset:
+        'https://images.unsplash.com/photo-1594502184342-2e12f877aa73?auto=format&fit=crop&w=1200&q=80',
+    imageAssets: <String>[
+      'https://images.unsplash.com/photo-1605893477799-b99e3b8b93fe?auto=format&fit=crop&w=1200&q=80',
+    ],
+    whatsappMessage: 'Hello I am interested in Toyota Hilux 2020',
+    year: 2020,
+    condition: 'Used',
+    mileage: '40,000 km',
+    priceMinor: 21000000,
+    make: 'Toyota',
+    model: 'Hilux',
+    bodyType: 'Pickup',
+    transmission: 'Manual',
+    fuel: 'Diesel',
+  ),
+  Car(
+    id: 'mercedes-c300-2018',
+    name: 'Mercedes-Benz C300 2018',
+    price: 'GHS 285,000',
+    imageAsset:
+        'https://images.unsplash.com/photo-1618843479313-40f8afb4b4d8?auto=format&fit=crop&w=1200&q=80',
+    imageAssets: <String>[
+      'https://images.unsplash.com/photo-1553440569-bcc63803a83d?auto=format&fit=crop&w=1200&q=80',
+    ],
+    whatsappMessage: 'Hello I am interested in Mercedes-Benz C300 2018',
+    year: 2018,
+    condition: 'Used',
+    mileage: '68,000 km',
+    priceMinor: 28500000,
+    make: 'Mercedes-Benz',
+    model: 'C300',
+    bodyType: 'Sedan',
+    transmission: 'Automatic',
+    fuel: 'Petrol',
   ),
 ];
 
 /// Banner images for the auto-scrolling carousel.
+///
+/// Remote URLs (Unsplash CDN) keep the app bundle small while still giving
+/// the shop a populated, real-looking hero. [BannerCarousel] renders both
+/// http(s) URLs and bundled asset paths.
 const List<String> bannerAssets = <String>[
-  'assets/images/banner1.jpg',
-  'assets/images/banner2.jpg',
-  'assets/images/banner3.jpg',
+  'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1400&q=80',
+  'https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1400&q=80',
+  'https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?auto=format&fit=crop&w=1400&q=80',
 ];
 
 /// Service tiles shown in the 2-column grid.

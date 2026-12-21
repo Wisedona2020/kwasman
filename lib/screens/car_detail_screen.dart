@@ -5,6 +5,7 @@ import '../services/favourites_store.dart';
 import '../services/recently_viewed_store.dart';
 import '../services/share_service.dart';
 import '../services/whatsapp.dart';
+import '../widgets/finance_calculator.dart';
 import '../theme/app_theme.dart';
 import '../widgets/action_button.dart';
 import '../widgets/car_card.dart';
@@ -114,6 +115,10 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
                 ],
                 const SizedBox(height: 16),
                 _specTable(car),
+                if (!car.sold && (car.priceMinor ?? 0) > 0) ...[
+                  const SizedBox(height: 16),
+                  FinanceCalculator(priceMinor: car.priceMinor),
+                ],
                 if (widget.similar.isNotEmpty) ...[
                   const SizedBox(height: 22),
                   const Text(

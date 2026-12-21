@@ -79,21 +79,7 @@ class _BannerCarouselState extends State<BannerCarousel> {
               controller: _controller,
               itemCount: widget.assets.length,
               onPageChanged: (i) => setState(() => _index = i),
-              itemBuilder: (context, i) => Image.asset(
-                widget.assets[i],
-                fit: BoxFit.cover,
-                width: double.infinity,
-                // Keeps the layout stable if an asset is missing.
-                errorBuilder: (context, error, stack) => Container(
-                  color: AppColors.surface,
-                  alignment: Alignment.center,
-                  child: const Icon(
-                    Icons.image_not_supported_outlined,
-                    color: AppColors.textFaint,
-                    size: 40,
-                  ),
-                ),
-              ),
+              itemBuilder: (context, i) => _bannerImage(widget.assets[i]),
             ),
           ),
           if (widget.assets.length > 1)
@@ -120,6 +106,38 @@ class _BannerCarouselState extends State<BannerCarousel> {
             ),
         ],
       ),
+    );
+  }
+
+  /// Renders a banner from either a bundled asset path or an http(s) URL.
+  /// Remote banners let the shop look populated without shipping large JPEGs
+  /// in the app bundle; a failed load falls back to the same placeholder.
+  Widget _bannerImage(String source) {
+    final isRemote =
+        source.startsWith('http://') || source.startsWith('https://');
+    Widget placeholder(BuildContext context, Object error, StackTrace? stack) =>
+        Container(
+          color: AppColors.surface,
+          alignment: Alignment.center,
+          child: const Icon(
+            Icons.image_not_supported_outlined,
+            color: AppColors.textFaint,
+            size: 40,
+          ),
+        );
+    if (isRemote) {
+      return Image.network(
+        source,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        errorBuilder: placeholder,
+      );
+    }
+    return Image.asset(
+      source,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      errorBuilder: placeholder,
     );
   }
 }

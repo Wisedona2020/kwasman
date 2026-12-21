@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 
 /// Builds and parses the public URL for a listing.
@@ -43,9 +46,37 @@ class DeepLink {
   }
 
   /// The listing id the app was launched with, if any. Null on a normal open.
-  static String? initialCarId() {
-    if (!kIsWeb) return null;
-    // `Uri.base` is the browser's current URL on web.
-    return carIdFrom(Uri.base.toString());
+  ///
+  /// On web this reads the browser URL. On Android/iOS it asks the platform
+  /// for the intent/URL that started the activity, which is what the
+  /// `intent-filter` in `AndroidManifest.xml` delivers.
+  static Future<String?> initialCarId() async {
+    if (kIsWeb) {
+      // `Uri.base` is the browser's current URL on web.
+      return carIdFrom(Uri.base.toString());
+    }
+    try {
+      final link = await AppLinks().getInitialLink();
+      return carIdFrom(link?.toString());
+    } catch (_) {
+      // No platform support (desktop, tests) or a malformed intent: treat as
+      // a normal open rather than crashing the launch.
+      return null;
+    }
+  }
+
+  /// Listing ids arriving while the app is already running.
+  ///
+  /// Android reuses the single `MainActivity` (`launchMode="singleTop"`), so a
+  /// link tapped from a notification or another app is delivered as a new
+  /// intent instead of a cold start. Emits nothing on web, where navigation is
+  /// handled by the browser.
+  static Stream<String> carIdStream() {
+    if (kIsWeb) return const Stream<String>.empty();
+    return AppLinks()
+        .uriLinkStream
+        .map((uri) => carIdFrom(uri.toString()))
+        .where((id) => id != null)
+        .cast<String>();
   }
 }

@@ -34,6 +34,19 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
+            <!-- Shared listing links: https://kwasman.web.app/car/<id>.
+                 autoVerify lets Android skip the chooser and open the app
+                 directly once assetlinks.json is served from the domain. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="kwasman.web.app"
+                    android:pathPrefix="/car/" />
+            </intent-filter>
         </activity>
         <meta-data
             android:name="flutterEmbedding"
