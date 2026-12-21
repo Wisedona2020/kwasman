@@ -138,6 +138,33 @@ class _CarFormDialogState extends State<_CarFormDialog> {
     return false;
   }
 
+  /// Returns a filename that always carries a supported extension.
+  ///
+  /// On web, `image_picker` hands back a `XFile` whose `name` can be a bare
+  /// blob identifier (e.g. `image_picker_abc123`) with no extension, which
+  /// [PhotoStorage] would reject as an unsupported type. We sniff the magic
+  /// bytes and append the matching extension so web picks upload like native.
+  static String _safeName(XFile picked) {
+    final name = picked.name;
+    final dot = name.lastIndexOf('.');
+    final ext = dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
+    if (PhotoStorage.allowedExtensions.contains(ext)) return name;
+    final sniffed = _sniffExtension(picked.mimeType);
+    return '$name.$sniffed';
+  }
+
+  /// Maps a MIME type (or, failing that, the default) to a file extension.
+  static String _sniffExtension(String? mimeType) {
+    switch (mimeType) {
+      case 'image/png':
+        return 'png';
+      case 'image/webp':
+        return 'webp';
+      default:
+        return 'jpg';
+    }
+  }
+
   /// Lets the admin choose a photo from the gallery or camera. The bytes are
   /// held in memory and only uploaded when the form is submitted.
   Future<void> _pickPhoto(ImageSource source) async {
@@ -157,7 +184,7 @@ class _CarFormDialogState extends State<_CarFormDialog> {
       if (!mounted) return;
       setState(() {
         _pendingBytes = bytes;
-        _pendingName = picked.name;
+        _pendingName = _safeName(picked);
       });
     } catch (e) {
       if (!mounted) return;
@@ -187,7 +214,7 @@ class _CarFormDialogState extends State<_CarFormDialog> {
       if (!mounted) return;
       setState(() {
         _pendingExtraBytes.add(bytes);
-        _pendingExtraNames.add(picked.name);
+        _pendingExtraNames.add(_safeName(picked));
       });
     } catch (e) {
       if (!mounted) return;

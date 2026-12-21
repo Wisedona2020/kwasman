@@ -191,6 +191,27 @@ jobs:
           deploy_rules firestore
           deploy_rules storage
 
+      # Browser uploads to Cloud Storage are cross-origin requests. Without a
+      # CORS policy on the bucket the browser blocks the PUT before it leaves
+      # the page, so photo upload works on Android but silently fails on web.
+      # This applies cors.json to the bucket the app actually uploads to.
+      - name: Apply Storage CORS policy
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          BUCKET=$(python3 -c 'import json; print(json.load(open("firebase.json"))["storage"]["bucket"])')
+          echo "Applying CORS to gs://$BUCKET"
+          if gcloud storage buckets update "gs://$BUCKET" --cors-file=cors.json; then
+            echo "Storage CORS applied."
+          else
+            echo "::warning::Could not apply Storage CORS. Grant the service"
+            echo "::warning::account 'Storage Admin' on $BUCKET, or run:"
+            echo "::warning::gcloud storage buckets update gs://$BUCKET --cors-file=cors.json"
+          fi
+
       - name: Deploy to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:

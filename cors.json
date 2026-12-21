@@ -1,0 +1,27 @@
+[
+  {
+    "origin": [
+      "https://kwasman-link.web.app",
+      "https://kwasman-link.firebaseapp.com",
+      "http://localhost:8080",
+      "http://localhost:5000"
+    ],
+    "method": ["GET", "HEAD", "PUT", "POST", "DELETE"],
+    "responseHeader": [
+      "Content-Type",
+      "Content-Length",
+      "Authorization",
+      "x-goog-resumable",
+      "x-goog-meta-*",
+      "x-firebase-storage-version",
+      "x-goog-upload-protocol",
+      "x-goog-upload-command",
+      "x-goog-upload-header-content-length",
+      "x-goog-upload-url",
+      "x-goog-upload-status",
+      "x-goog-upload-offset",
+      "x-goog-upload-chunk-granularity"
+    ],
+    "maxAgeSeconds": 3600
+  }
+]
