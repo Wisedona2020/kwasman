@@ -6,15 +6,18 @@ import 'package:flutter/foundation.dart';
 /// Builds and parses the public URL for a listing.
 ///
 /// A forwarded listing used to be plain text, so the recipient could read it
-/// but not open it. A real URL (`https://kwasman.web.app/car/<id>`) opens the
-/// app straight to that car on web, and on mobile is picked up by the
+/// but not open it. A real URL (`https://kwasman-link.web.app/car/<id>`) opens
+/// the app straight to that car on web, and on mobile is picked up by the
 /// `intent-filter` in `AndroidManifest.xml`.
 class DeepLink {
   const DeepLink._();
 
   /// Origin the app is deployed to. Kept in one place so a custom domain is a
   /// single-line change.
-  static const String origin = 'https://kwasman.web.app';
+  ///
+  /// Must match the Firebase Hosting site id in `.firebaserc` — a mismatch
+  /// sends every shared listing to a domain that does not serve the app.
+  static const String origin = 'https://kwasman-link.web.app';
 
   /// Path segment that marks a listing URL.
   static const String carSegment = 'car';

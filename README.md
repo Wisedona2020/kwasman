@@ -111,7 +111,7 @@ runs on GitHub Actions.
 ### One-time Firebase setup
 
 1. Firebase console → Project settings → **Add app** → Android.
-2. Android package name: `com.kwasman.links.kwasman_links`
+2. Android package name: `com.kwasman.links`
    (must match `applicationId` in `android/app/build.gradle`).
 3. Download `google-services.json`.
 4. Add the SHA-1 of your signing key (needed for Google Sign-In). Get it with

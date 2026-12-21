@@ -249,12 +249,12 @@ void main() {
 
   group('DeepLink', () {
     test('forCar builds the shareable listing URL', () {
-      expect(DeepLink.forCar('toyota-corolla'), 'https://kwasman.web.app/car/toyota-corolla');
+      expect(DeepLink.forCar('toyota-corolla'), 'https://kwasman-link.web.app/car/toyota-corolla');
     });
 
     test('carIdFrom reads a full URL', () {
       expect(
-        DeepLink.carIdFrom('https://kwasman.web.app/car/toyota-corolla'),
+        DeepLink.carIdFrom('https://kwasman-link.web.app/car/toyota-corolla'),
         'toyota-corolla',
       );
     });
@@ -265,7 +265,7 @@ void main() {
 
     test('carIdFrom reads the Flutter web hash form', () {
       expect(
-        DeepLink.carIdFrom('https://kwasman.web.app/#/car/toyota-corolla'),
+        DeepLink.carIdFrom('https://kwasman-link.web.app/#/car/toyota-corolla'),
         'toyota-corolla',
       );
     });
@@ -275,9 +275,9 @@ void main() {
     });
 
     test('carIdFrom ignores URLs that are not listing links', () {
-      expect(DeepLink.carIdFrom('https://kwasman.web.app/'), isNull);
-      expect(DeepLink.carIdFrom('https://kwasman.web.app/about'), isNull);
-      expect(DeepLink.carIdFrom('https://kwasman.web.app/car/'), isNull);
+      expect(DeepLink.carIdFrom('https://kwasman-link.web.app/'), isNull);
+      expect(DeepLink.carIdFrom('https://kwasman-link.web.app/about'), isNull);
+      expect(DeepLink.carIdFrom('https://kwasman-link.web.app/car/'), isNull);
     });
 
     test('carIdFrom tolerates null, blank and unparseable input', () {

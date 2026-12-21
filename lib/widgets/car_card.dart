@@ -153,7 +153,8 @@ class _ShareButton extends StatelessWidget {
           visualDensity: VisualDensity.compact,
           tooltip: 'Share this car',
           icon: const Icon(Icons.share, color: Colors.white),
-          onPressed: () => shareCar(context, car, number: whatsappNumber),
+          onPressed: () =>
+              shareCarChooser(context, car, number: whatsappNumber),
         ),
       ),
     );

@@ -13,7 +13,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.kwasman.links.kwasman_links"
+    namespace = "com.kwasman.links"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -23,7 +23,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.kwasman.links.kwasman_links"
+        applicationId = "com.kwasman.links"
         // firebase_auth / cloud_firestore require 21+; 23 is the practical floor
         // for the current plugin set.
         minSdk = 23

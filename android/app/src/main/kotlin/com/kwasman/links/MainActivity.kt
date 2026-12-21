@@ -1,4 +1,4 @@
-package com.kwasman.links.kwasman_links
+package com.kwasman.links
 
 import io.flutter.embedding.android.FlutterActivity
 

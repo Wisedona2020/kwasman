@@ -76,7 +76,7 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
               tooltip: 'Share this car',
               icon: const Icon(Icons.share),
               onPressed: () =>
-                  shareCar(context, car, number: widget.whatsappNumber),
+                  shareCarChooser(context, car, number: widget.whatsappNumber),
             ),
           ),
           if (widget.favourites != null)
