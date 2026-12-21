@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:image/image.dart' as img;
 
 /// Uploads vehicle photos to Firebase Storage and hands back a public URL.
 ///
@@ -45,22 +46,33 @@ class PhotoStorage {
     if (bytes.isEmpty) {
       throw const PhotoStorageException('That file is empty.');
     }
-    if (bytes.length > maxBytes) {
-      throw PhotoStorageException(
-        'Image is too large (${_mb(bytes.length)} MB). '
-        'Maximum is ${_mb(maxBytes)} MB.',
-      );
+
+    // Phone cameras routinely produce 8–15 MB shots, and on web `image_picker`
+    // ignores its downscale options entirely — so shrink anything oversized
+    // here rather than rejecting it in front of the admin.
+    var payload = bytes;
+    var payloadExt = ext;
+    if (payload.length > maxBytes) {
+      final shrunk = compressToFit(payload);
+      if (shrunk == null) {
+        throw PhotoStorageException(
+          'Image is too large (${_mb(bytes.length)} MB) and could not be '
+          'compressed. Maximum is ${_mb(maxBytes)} MB.',
+        );
+      }
+      payload = shrunk;
+      payloadExt = 'jpg';
     }
 
     final ref = _storage.ref().child(
-          'cars/$carId/${DateTime.now().millisecondsSinceEpoch}.$ext',
+          'cars/$carId/${DateTime.now().millisecondsSinceEpoch}.$payloadExt',
         );
 
     try {
       final task = await ref.putData(
-        bytes,
+        payload,
         SettableMetadata(
-          contentType: _contentTypeFor(ext),
+          contentType: _contentTypeFor(payloadExt),
           // Listing photos are public marketing assets; a long cache keeps
           // them off the network on repeat views.
           cacheControl: 'public, max-age=604800',
@@ -87,6 +99,40 @@ class PhotoStorage {
     } catch (_) {
       return 0;
     }
+  }
+
+  /// Shrinks [bytes] until it fits under [maxBytes], or returns null if the
+  /// image cannot be decoded.
+  ///
+  /// Tries progressively smaller dimensions and JPEG qualities. A listing card
+  /// renders at ~110 px tall, so 1600 px on the long edge is already generous;
+  /// the loop only goes lower when the source is genuinely huge.
+  static Uint8List? compressToFit(Uint8List bytes, {int? limit}) {
+    final cap = limit ?? maxBytes;
+    final decoded = img.decodeImage(bytes);
+    if (decoded == null) return null;
+
+    // Never upscale — a small image stays as it is.
+    var longest = decoded.width > decoded.height
+        ? decoded.width
+        : decoded.height;
+    if (longest > 1600) longest = 1600;
+
+    for (var edge = longest; edge >= 400; edge = (edge * 0.75).round()) {
+      final resized = (decoded.width > edge || decoded.height > edge)
+          ? img.copyResize(
+              decoded,
+              width: decoded.width >= decoded.height ? edge : null,
+              height: decoded.height > decoded.width ? edge : null,
+              interpolation: img.Interpolation.average,
+            )
+          : decoded;
+      for (final quality in const <int>[85, 75, 65, 55]) {
+        final out = img.encodeJpg(resized, quality: quality);
+        if (out.length <= cap) return out;
+      }
+    }
+    return null;
   }
 
   static String _extensionOf(String fileName) {

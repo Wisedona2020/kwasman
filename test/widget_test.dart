@@ -1,5 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:flutter_firebase_app/models/car.dart';
+import 'package:flutter_firebase_app/services/photo_storage.dart';
 import 'package:flutter_firebase_app/models/site_settings.dart';
 import 'package:flutter_firebase_app/services/admin_service.dart';
 import 'package:flutter_firebase_app/services/car_repository.dart';
@@ -350,6 +354,41 @@ void main() {
         ),
         isNull,
       );
+    });
+  });
+
+  group('PhotoStorage.compressToFit', () {
+    // A noisy 2000x1500 image: large enough that raw JPEG exceeds a small cap.
+    Uint8List bigImage() {
+      final image = img.Image(width: 2000, height: 1500);
+      for (var y = 0; y < image.height; y++) {
+        for (var x = 0; x < image.width; x++) {
+          image.setPixelRgb(x, y, (x * 7) % 256, (y * 13) % 256, (x + y) % 256);
+        }
+      }
+      return img.encodeJpg(image, quality: 95);
+    }
+
+    test('shrinks an oversized image under the cap', () {
+      final raw = bigImage();
+      const cap = 200 * 1024;
+      expect(raw.length, greaterThan(cap));
+
+      final out = PhotoStorage.compressToFit(raw, limit: cap);
+      expect(out, isNotNull);
+      expect(out!.length, lessThanOrEqualTo(cap));
+    });
+
+    test('leaves an image that already fits untouched in size', () {
+      final raw = bigImage();
+      final out = PhotoStorage.compressToFit(raw, limit: raw.length + 1);
+      expect(out, isNotNull);
+      expect(out!.length, lessThanOrEqualTo(raw.length + 1));
+    });
+
+    test('returns null for bytes that are not an image', () {
+      final junk = Uint8List.fromList(List<int>.filled(64, 7));
+      expect(PhotoStorage.compressToFit(junk), isNull);
     });
   });
 }
