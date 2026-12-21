@@ -53,7 +53,7 @@ class CarCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
                 child: CarImage(
                   car: car,
-                  height: 140,
+                  height: 110,
                   width: double.infinity,
                 ),
               ),

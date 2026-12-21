@@ -99,7 +99,7 @@ class CarCardSkeleton extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ShimmerBox(height: 140, radius: 10),
+            ShimmerBox(height: 110, radius: 10),
             SizedBox(height: 10),
             ShimmerBox(height: 18, width: 180),
             SizedBox(height: 8),

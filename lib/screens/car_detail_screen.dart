@@ -152,10 +152,10 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
   /// placeholder so the layout never collapses.
   Widget _gallery(Car car, List<String> images) {
     if (images.length <= 1) {
-      return CarImage(car: car, height: 240, width: double.infinity);
+      return CarImage(car: car, height: 200, width: double.infinity);
     }
     return SizedBox(
-      height: 240,
+      height: 200,
       child: Stack(
         children: [
           PageView.builder(
@@ -164,7 +164,7 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
             onPageChanged: (i) => setState(() => _page = i),
             itemBuilder: (context, i) => CarImage(
               car: car.copyWith(imageAsset: images[i], imageAssets: const []),
-              height: 240,
+              height: 200,
               width: double.infinity,
             ),
           ),
