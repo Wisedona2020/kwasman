@@ -327,6 +327,10 @@ class _CarFormDialogState extends State<_CarFormDialog> {
       imageAsset: imageRef,
       imageAssets: [..._imageAssets, ...uploadedExtras],
       sold: _sold,
+      // Preserve the original write time when editing; stamp now when the
+      // listing is first created so "Newest first" has something to sort on.
+      createdAt: widget.existing?.createdAt ??
+          DateTime.now().millisecondsSinceEpoch,
       whatsappMessage: _whatsapp.text.trim().isEmpty
           ? 'Hello I am interested in $name'
           : _whatsapp.text.trim(),

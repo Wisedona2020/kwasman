@@ -187,6 +187,10 @@ class _HomeScreenState extends State<HomeScreen> {
         case CarSort.name:
           return a.name.toLowerCase().compareTo(b.name.toLowerCase());
         case CarSort.newest:
+          // Newest write first. Listings created before `createdAt` existed
+          // fall back to their model year so cars still order sensibly.
+          final byCreated = _compareNullable(b.createdAt, a.createdAt);
+          if (byCreated != 0) return byCreated;
           return _compareNullable(b.year, a.year);
       }
     });

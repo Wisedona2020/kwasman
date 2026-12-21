@@ -44,6 +44,7 @@ class Car {
     this.fuel,
     this.imageAssets = const <String>[],
     this.sold = false,
+    this.createdAt,
   });
 
   final String id;
@@ -61,6 +62,14 @@ class Car {
   /// True once the vehicle has been sold. Sold listings stay in Firestore so
   /// their enquiry history survives, but are hidden from shoppers by default.
   final bool sold;
+
+  /// When this listing was first written, in milliseconds since the epoch.
+  ///
+  /// Drives the "Newest first" sort, which previously ordered by [year] — a
+  /// field that is null for perfumes, clothes and phones, leaving those
+  /// sections in arbitrary order. Null for listings created before this field
+  /// existed; those sort last rather than being dropped.
+  final int? createdAt;
 
   /// Every photo for this listing, cover first, with blanks and duplicates
   /// removed. Never empty for a listing that has at least one image.
@@ -233,6 +242,7 @@ class Car {
         'fuel': fuel,
         'imageAssets': imageAssets,
         'sold': sold,
+        'createdAt': createdAt,
       };
 
   factory Car.fromMap(Map<String, dynamic> map) {
@@ -265,6 +275,8 @@ class Car {
               .toList()
           : const <String>[],
       sold: map['sold'] == true,
+      // Older documents predate this field; they sort last under "Newest".
+      createdAt: (map['createdAt'] as num?)?.toInt(),
     );
   }
 
@@ -286,6 +298,7 @@ class Car {
     String? fuel,
     List<String>? imageAssets,
     bool? sold,
+    int? createdAt,
   }) =>
       Car(
         id: id ?? this.id,
@@ -305,5 +318,6 @@ class Car {
         fuel: fuel ?? this.fuel,
         imageAssets: imageAssets ?? this.imageAssets,
         sold: sold ?? this.sold,
+        createdAt: createdAt ?? this.createdAt,
       );
 }

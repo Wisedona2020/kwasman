@@ -136,6 +136,41 @@ void main() {
     });
   });
 
+  group('Car.createdAt', () {
+    test('round-trips through toMap/fromMap', () {
+      const car = Car(
+        id: 'c1',
+        name: 'Toyota Corolla',
+        price: 'GHS 120,000',
+        imageAsset: 'assets/cars/corolla.jpg',
+        whatsappMessage: 'Hi',
+        createdAt: 1700000000000,
+      );
+      expect(Car.fromMap(car.toMap()).createdAt, 1700000000000);
+    });
+
+    test('is null for documents written before the field existed', () {
+      final car = Car.fromMap(<String, dynamic>{
+        'id': 'c1',
+        'name': 'Toyota Corolla',
+        'price': 'GHS 120,000',
+      });
+      expect(car.createdAt, isNull);
+    });
+
+    test('copyWith preserves it when not overridden', () {
+      const car = Car(
+        id: 'c1',
+        name: 'Toyota Corolla',
+        price: 'GHS 120,000',
+        imageAsset: 'assets/cars/corolla.jpg',
+        whatsappMessage: 'Hi',
+        createdAt: 1700000000000,
+      );
+      expect(car.copyWith(name: 'Other').createdAt, 1700000000000);
+    });
+  });
+
   group('PriceBand', () {
     test('accepts prices inside the band', () {
       expect(PriceBand.under100k.accepts(5000000), isTrue);
