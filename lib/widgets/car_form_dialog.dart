@@ -103,8 +103,8 @@ class _CarFormDialogState extends State<_CarFormDialog> {
     // A listing saved with a category that is no longer in [kCategories]
     // (e.g. a renamed section) would make the dropdown throw, because its
     // value must match one of the items. Fall back to the default instead.
-    final saved = c?.category ?? 'Cars';
-    _category = kCategories.contains(saved) ? saved : 'Cars';
+    final saved = c?.category ?? kDefaultCategory;
+    _category = kCategories.contains(saved) ? saved : kDefaultCategory;
   }
 
   @override
@@ -255,7 +255,7 @@ class _CarFormDialogState extends State<_CarFormDialog> {
     final id = existing?.id ?? CarRepository.slugFor(name);
 
     // Vehicle attributes are only collected for the Cars section.
-    final isCar = _category == 'Cars';
+    final isCar = _category == kDefaultCategory;
 
     var imageRef = _imageAsset;
 
@@ -377,7 +377,8 @@ class _CarFormDialogState extends State<_CarFormDialog> {
                     for (final c in kCategories)
                       DropdownMenuItem(value: c, child: Text(c)),
                   ],
-                  onChanged: (v) => setState(() => _category = v ?? 'Cars'),
+                  onChanged: (v) =>
+                      setState(() => _category = v ?? kDefaultCategory),
                 ),
                 const SizedBox(height: 8),
                 _photoPicker(),
@@ -386,7 +387,7 @@ class _CarFormDialogState extends State<_CarFormDialog> {
                 // They are optional everywhere, so hiding them for other
                 // categories loses no data — it just stops the admin being
                 // asked for a car's mileage when adding a perfume.
-                if (_category == 'Cars') ...[
+                if (_category == kDefaultCategory) ...[
                   _field(_year, 'Year', keyboard: TextInputType.number),
                   _field(_mileage, 'Mileage', hint: '48,000 km'),
                   // Structured attributes: these are what the search box and

@@ -2,11 +2,26 @@
 /// category picker. `Cars` is first and is the default for every listing
 /// created before multi-category support.
 const List<String> kCategories = <String>[
-  'Cars',
+  'Cars / Spare Parts',
   'Perfumes',
   'Clothes',
   'Phones & Electronics',
 ];
+
+/// The default section — also the section that carries vehicle attributes.
+const String kDefaultCategory = 'Cars / Spare Parts';
+
+/// Section names written by earlier versions of the app, mapped to the name
+/// they have now. Documents are read through this so a rename does not orphan
+/// existing listings into a phantom section.
+const Map<String, String> _kLegacyCategories = <String, String>{
+  'Cars': kDefaultCategory,
+};
+
+String _normalizeCategory(String? raw) {
+  if (raw == null || raw.isEmpty) return kDefaultCategory;
+  return _kLegacyCategories[raw] ?? raw;
+}
 
 /// A listing shown on the home screen — a vehicle, or any other item the shop
 /// sells (perfumes, clothes, phones and electronics).
@@ -19,7 +34,7 @@ class Car {
     required this.whatsappMessage,
     this.year,
     this.condition = 'Used',
-    this.category = 'Cars',
+    this.category = kDefaultCategory,
     this.mileage,
     this.priceMinor,
     this.make,
@@ -230,7 +245,7 @@ class Car {
       whatsappMessage: (map['whatsappMessage'] ?? '') as String,
       year: (map['year'] as num?)?.toInt(),
       condition: (map['condition'] ?? 'Used') as String,
-      category: (map['category'] ?? 'Cars') as String,
+      category: _normalizeCategory(map['category'] as String?),
       mileage: map['mileage'] as String?,
       // Older documents have no priceMinor; derive it from the display price
       // so sorting works without a data migration.

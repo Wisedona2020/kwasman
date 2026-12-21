@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/car.dart';
 import '../theme/app_theme.dart';
 
 /// How the listing grid is ordered.
@@ -18,7 +19,9 @@ enum CarSort {
   /// clothes and phones every year is null, so the label would promise an
   /// ordering the list cannot deliver. Those sections get a plain label.
   String labelFor(String? category) =>
-      this == CarSort.newest && category != null && category != 'Cars'
+      this == CarSort.newest &&
+      category != null &&
+      category != kDefaultCategory
           ? 'Default order'
           : label;
 }

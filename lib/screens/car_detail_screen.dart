@@ -116,7 +116,7 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
                 const SizedBox(height: 16),
                 _specTable(car),
                 if (!car.sold &&
-                    car.category == 'Cars' &&
+                    car.category == kDefaultCategory &&
                     (car.priceMinor ?? 0) > 0) ...[
                   const SizedBox(height: 16),
                   FinanceCalculator(priceMinor: car.priceMinor),
@@ -200,7 +200,7 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
   Widget _specTable(Car car) {
     // Vehicle attributes are only meaningful for the Cars section; a perfume
     // with a stray mileage value should not show a "Mileage" row.
-    final isCar = car.category == 'Cars';
+    final isCar = car.category == kDefaultCategory;
     final rows = <MapEntry<String, String>>[
       MapEntry('Category', car.category),
       if (isCar && car.make != null) MapEntry('Make', car.make!),
