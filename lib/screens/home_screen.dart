@@ -471,7 +471,10 @@ class _HomeScreenState extends State<HomeScreen> {
           _sectionTitle('Our Services'),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 15),
-            child: ServicesGrid(whatsappNumber: settings.whatsappNumber),
+            child: ServicesGrid(
+              whatsappNumber: settings.whatsappNumber,
+              cars: all,
+            ),
           ),
           _sectionTitle('Contact'),
           _contactSection(settings),

@@ -61,6 +61,10 @@ class _CarFormDialogState extends State<_CarFormDialog> {
   /// enquiry history survives, but are hidden from shoppers.
   late bool _sold;
 
+  /// True when the vehicle is offered for rent. Drives the Rentals tile's
+  /// picker, so only cars actually available to rent are listed there.
+  late bool _forRent;
+
   /// Bytes of a photo the admin just picked, held until the listing is saved.
   /// Uploading before submit would leave orphaned files behind on Cancel.
   Uint8List? _pendingBytes;
@@ -95,6 +99,7 @@ class _CarFormDialogState extends State<_CarFormDialog> {
     _imageAsset = c?.imageAsset ?? '';
     _imageAssets = List<String>.of(c?.imageAssets ?? const <String>[]);
     _sold = c?.sold ?? false;
+    _forRent = c?.forRent ?? false;
     _year = TextEditingController(text: c?.year?.toString() ?? '');
     _mileage = TextEditingController(text: c?.mileage ?? '');
     _description = TextEditingController(text: c?.description ?? '');
@@ -333,6 +338,7 @@ class _CarFormDialogState extends State<_CarFormDialog> {
       imageAsset: imageRef,
       imageAssets: [..._imageAssets, ...uploadedExtras],
       sold: _sold,
+      forRent: _forRent,
       // Preserve the original write time when editing; stamp now when the
       // listing is first created so "Newest first" has something to sort on.
       createdAt: widget.existing?.createdAt ??
@@ -438,6 +444,18 @@ class _CarFormDialogState extends State<_CarFormDialog> {
                   title: const Text('Mark as sold'),
                   subtitle: const Text(
                     'Hidden from shoppers, kept for your records.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+                // Rentable cars appear in the Rentals picker, so a shopper can
+                // tap the exact vehicle they want instead of a generic message.
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _forRent,
+                  onChanged: (v) => setState(() => _forRent = v),
+                  title: const Text('Available for rent'),
+                  subtitle: const Text(
+                    'Shown in the Rentals list on the home screen.',
                     style: TextStyle(fontSize: 12),
                   ),
                 ),

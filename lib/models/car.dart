@@ -45,6 +45,7 @@ class Car {
     this.fuel,
     this.imageAssets = const <String>[],
     this.sold = false,
+    this.forRent = false,
     this.createdAt,
   });
 
@@ -63,6 +64,14 @@ class Car {
   /// True once the vehicle has been sold. Sold listings stay in Firestore so
   /// their enquiry history survives, but are hidden from shoppers by default.
   final bool sold;
+
+  /// True when this vehicle is available to rent rather than to buy.
+  ///
+  /// Drives the "Rentals" service tile: instead of a generic "I want to rent a
+  /// car" message, the shopper picks from the cars actually marked for rent and
+  /// the chat opens pre-filled with that specific vehicle. Defaults to false so
+  /// every listing created before this field existed stays a sale listing.
+  final bool forRent;
 
   /// When this listing was first written, in milliseconds since the epoch.
   ///
@@ -250,6 +259,7 @@ class Car {
         'fuel': fuel,
         'imageAssets': imageAssets,
         'sold': sold,
+        'forRent': forRent,
         'createdAt': createdAt,
       };
 
@@ -284,6 +294,8 @@ class Car {
               .toList()
           : const <String>[],
       sold: map['sold'] == true,
+      // Older documents predate this field; absent means "for sale".
+      forRent: map['forRent'] == true,
       // Older documents predate this field; they sort last under "Newest".
       createdAt: (map['createdAt'] as num?)?.toInt(),
     );
@@ -308,6 +320,7 @@ class Car {
     String? fuel,
     List<String>? imageAssets,
     bool? sold,
+    bool? forRent,
     int? createdAt,
   }) =>
       Car(
@@ -329,6 +342,7 @@ class Car {
         fuel: fuel ?? this.fuel,
         imageAssets: imageAssets ?? this.imageAssets,
         sold: sold ?? this.sold,
+        forRent: forRent ?? this.forRent,
         createdAt: createdAt ?? this.createdAt,
       );
 }

@@ -1,15 +1,46 @@
 import 'package:flutter/material.dart';
 
 import '../data/sample_data.dart';
+import '../models/car.dart';
 import '../services/whatsapp.dart';
 import '../theme/app_theme.dart';
+import 'rentals_sheet.dart';
 
 /// Two-column grid of service tiles.
 class ServicesGrid extends StatelessWidget {
-  const ServicesGrid({super.key, this.whatsappNumber});
+  const ServicesGrid({super.key, this.whatsappNumber, this.cars = const []});
 
   /// Admin-configured WhatsApp number; falls back to the built-in default.
   final String? whatsappNumber;
+
+  /// All known listings. Used by the Rentals tile to show the cars that are
+  /// actually marked for rent instead of sending a generic message.
+  final List<Car> cars;
+
+  /// Rentals opens a picker of the cars actually marked for rent, so the
+  /// WhatsApp chat opens naming the vehicle. Every other tile keeps the
+  /// generic pre-filled message.
+  Future<void> _onTap(
+    BuildContext context,
+    ({IconData icon, String label, String whatsappMessage}) s,
+  ) async {
+    if (s.label == 'Rentals') {
+      final chosen = await showRentalsSheet(
+        context,
+        cars: cars,
+        whatsappNumber: whatsappNumber,
+      );
+      if (chosen == null) return;
+      if (!context.mounted) return;
+      await openWhatsApp(
+        context,
+        'Hello Kwasman Links Ventures, I want to rent ${chosen.name}.',
+        number: whatsappNumber,
+      );
+      return;
+    }
+    await openWhatsApp(context, s.whatsappMessage, number: whatsappNumber);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,11 +67,7 @@ class ServicesGrid extends StatelessWidget {
             borderRadius: BorderRadius.circular(10),
             child: InkWell(
               borderRadius: BorderRadius.circular(10),
-              onTap: () => openWhatsApp(
-                context,
-                s.whatsappMessage,
-                number: whatsappNumber,
-              ),
+              onTap: () => _onTap(context, s),
               child: Container(
                 alignment: Alignment.center,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
