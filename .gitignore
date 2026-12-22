@@ -30,6 +30,11 @@ web/firebase-config.js
 *.keystore
 *.jks
 
+# Service-account keys — never commit
+*-firebase-adminsdk-*.json
+*service-account*.json
+sa.json
+
 # Python helper scripts / bytecode (set_secrets.py is a local admin tool)
 __pycache__/
 *.pyc
