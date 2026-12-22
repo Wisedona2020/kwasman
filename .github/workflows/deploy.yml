@@ -235,19 +235,34 @@ jobs:
           # the real security boundary, so failure must be loud.
           deploy_rules() {
             local target="$1"
+            local log
+            log=$(mktemp)
             if npx --yes firebase-tools@15 deploy \
                  --only "$target" \
                  --project kwasman-link \
-                 --non-interactive; then
+                 --non-interactive 2>&1 | tee "$log"; then
               echo "Deployed $target rules."
-            else
-              echo "::error::Could not deploy $target rules. Check the error"
-              echo "::error::above: a 403 from firebaserules.googleapis.com or"
-              echo "::error::firebasestorage.googleapis.com means the service"
-              echo "::error::account needs the 'Firebase Rules Admin' role in"
-              echo "::error::the Google Cloud console for kwasman-link."
-              return 1
+              rm -f "$log"
+              return 0
             fi
+            # The two failure modes need different fixes, and the raw CLI
+            # error does not say which one you hit. Distinguish them so the
+            # next person does not grant a role that was never the problem.
+            if grep -qi 'has not been used in project\|is disabled' "$log"; then
+              echo "::error::$target rules: the API is not enabled (or the"
+              echo "::error::default bucket was never provisioned) on"
+              echo "::error::kwasman-link. This is NOT an IAM problem."
+              echo "::error::Open Firebase Console -> Storage for kwasman-link"
+              echo "::error::and click Get Started to provision the default"
+              echo "::error::bucket, then re-run this workflow."
+            else
+              echo "::error::$target rules: permission denied. Grant the"
+              echo "::error::service account the 'Firebase Rules Admin' role"
+              echo "::error::(roles/firebaserules.admin) in the Google Cloud"
+              echo "::error::console for kwasman-link, then re-run."
+            fi
+            rm -f "$log"
+            return 1
           }
           # Run both even if the first fails, then fail the step if either did.
           rc=0
