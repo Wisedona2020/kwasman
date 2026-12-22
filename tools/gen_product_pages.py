@@ -53,20 +53,33 @@ def fetch_listings(project_id: str) -> list[dict]:
             "authenticate gcloud."
         )
 
-    url = (
-        f"https://firestore.googleapis.com/v1/projects/{project_id}"
-        f"/databases/(default)/documents/{COLLECTION}?pageSize=300"
-    )
-    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        payload = json.load(resp)
+    # Page through the whole collection. A single pageSize=300 request silently
+    # truncates once the shop passes 300 listings, and the missing products
+    # simply never get a page — no error, just invisible inventory.
+    out: list[dict] = []
+    page_token: str | None = None
+    while True:
+        url = (
+            f"https://firestore.googleapis.com/v1/projects/{project_id}"
+            f"/databases/(default)/documents/{COLLECTION}?pageSize=300"
+        )
+        if page_token:
+            url += "&pageToken=" + urllib.parse.quote(page_token)
+        req = urllib.request.Request(
+            url, headers={"Authorization": f"Bearer {token}"}
+        )
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            payload = json.load(resp)
 
-    out = []
-    for doc in payload.get("documents", []):
-        fields = doc.get("fields", {})
-        listing = {k: _decode(v) for k, v in fields.items()}
-        listing["id"] = doc["name"].rsplit("/", 1)[-1]
-        out.append(listing)
+        for doc in payload.get("documents", []):
+            fields = doc.get("fields", {})
+            listing = {k: _decode(v) for k, v in fields.items()}
+            listing["id"] = doc["name"].rsplit("/", 1)[-1]
+            out.append(listing)
+
+        page_token = payload.get("nextPageToken")
+        if not page_token:
+            break
     return out
 
 
@@ -327,6 +340,16 @@ def main() -> int:
 
     pages = out / "p"
     pages.mkdir(parents=True, exist_ok=True)
+
+    # Remove pages for listings that are gone or sold. Without this a sold
+    # product keeps its old HTML forever and search keeps advertising it.
+    keep = {f"{l['id']}.html" for l in live}
+    removed = 0
+    for stale in pages.glob("*.html"):
+        if stale.name not in keep:
+            stale.unlink()
+            removed += 1
+
     for listing in live:
         (pages / f"{listing['id']}.html").write_text(
             page_html(listing, args.site), encoding="utf-8"
@@ -338,7 +361,10 @@ def main() -> int:
         encoding="utf-8",
     )
 
-    print(f"Generated {len(live)} product pages, sitemap.xml and robots.txt")
+    print(
+        f"Generated {len(live)} product pages, sitemap.xml and robots.txt"
+        + (f" (removed {removed} stale)" if removed else "")
+    )
     return 0
 
 
