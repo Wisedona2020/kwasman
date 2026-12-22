@@ -24,6 +24,7 @@ import html
 import json
 import os
 import sys
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -42,10 +43,14 @@ def fetch_listings(project_id: str) -> list[dict]:
     """
     token = os.environ.get("FIREBASE_ACCESS_TOKEN")
     if not token:
+        token = _token_from_service_account()
+    if not token:
         token = _token_from_gcloud()
     if not token:
         raise SystemExit(
-            "No access token. Set FIREBASE_ACCESS_TOKEN or authenticate gcloud."
+            "No access token. Set FIREBASE_ACCESS_TOKEN, point "
+            "GOOGLE_APPLICATION_CREDENTIALS at a service-account key, or "
+            "authenticate gcloud."
         )
 
     url = (
@@ -63,6 +68,99 @@ def fetch_listings(project_id: str) -> list[dict]:
         listing["id"] = doc["name"].rsplit("/", 1)[-1]
         out.append(listing)
     return out
+
+
+def _token_from_service_account() -> str | None:
+    """Mint an OAuth2 access token from GOOGLE_APPLICATION_CREDENTIALS.
+
+    `gcloud auth print-access-token` only reads gcloud's own credential store,
+    which is empty on a fresh CI runner — it ignores
+    GOOGLE_APPLICATION_CREDENTIALS entirely. So we do the JWT-bearer exchange
+    ourselves: sign a claim with the service account's private key, trade it
+    for an access token. No google-auth package needed on the runner.
+    """
+    path = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS")
+    if not path or not os.path.exists(path):
+        return None
+
+    try:
+        import base64
+        import time
+
+        with open(path, "r", encoding="utf-8") as fh:
+            creds = json.load(fh)
+
+        client_email = creds.get("client_email")
+        private_key = creds.get("private_key")
+        token_uri = creds.get("token_uri") or "https://oauth2.googleapis.com/token"
+        if not client_email or not private_key:
+            return None
+
+        now = int(time.time())
+        header = {"alg": "RS256", "typ": "JWT"}
+        claim = {
+            "iss": client_email,
+            "scope": "https://www.googleapis.com/auth/datastore",
+            "aud": token_uri,
+            "iat": now,
+            "exp": now + 3600,
+        }
+
+        def _b64(raw: bytes) -> str:
+            return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+        signing_input = (
+            _b64(json.dumps(header, separators=(",", ":")).encode())
+            + "."
+            + _b64(json.dumps(claim, separators=(",", ":")).encode())
+        )
+
+        # Sign with the service account's RSA key. `cryptography` is present on
+        # GitHub runners; fall back to openssl if it is not.
+        try:
+            from cryptography.hazmat.primitives import hashes, serialization
+            from cryptography.hazmat.primitives.asymmetric import padding
+
+            key = serialization.load_pem_private_key(
+                private_key.encode(), password=None
+            )
+            signature = key.sign(
+                signing_input.encode(), padding.PKCS1v15(), hashes.SHA256()
+            )
+        except ImportError:
+            import subprocess
+            import tempfile
+
+            with tempfile.NamedTemporaryFile("w", suffix=".pem", delete=False) as kf:
+                kf.write(private_key)
+                key_path = kf.name
+            try:
+                signature = subprocess.check_output(
+                    ["openssl", "dgst", "-sha256", "-sign", key_path],
+                    input=signing_input.encode(),
+                    timeout=60,
+                )
+            finally:
+                os.unlink(key_path)
+
+        assertion = signing_input + "." + _b64(signature)
+
+        body = urllib.parse.urlencode(
+            {
+                "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+                "assertion": assertion,
+            }
+        ).encode()
+        req = urllib.request.Request(
+            token_uri,
+            data=body,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            return json.load(resp).get("access_token")
+    except Exception as exc:  # noqa: BLE001 - fall through to other methods
+        print(f"Service-account token exchange failed: {exc}", file=sys.stderr)
+        return None
 
 
 def _token_from_gcloud() -> str | None:
