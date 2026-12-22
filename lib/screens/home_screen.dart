@@ -361,6 +361,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const BannerCarousel(assets: bannerAssets),
           if (showingSamples) _sampleDataNotice(),
           _searchField(),
+          _categoryBrowser(all),
           _recentlyViewedRow(all, settings.whatsappNumber),
           _sectionTitle(_category == null
               ? 'Featured Listings'
@@ -388,8 +389,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Center(
                       child: Text(
                         _savedOnly
-                            ? 'No saved vehicles match your search.'
-                            : 'No vehicles match your search.',
+                            ? 'No saved listings match your search.'
+                            : 'No listings match your search.',
                         style: const TextStyle(color: AppColors.textMuted),
                       ),
                     ),
@@ -582,7 +583,7 @@ class _HomeScreenState extends State<HomeScreen> {
         textInputAction: TextInputAction.search,
         style: const TextStyle(color: Colors.black87),
         decoration: InputDecoration(
-          hintText: 'Search vehicle...',
+          hintText: 'Search listings...',
           hintStyle: const TextStyle(color: Colors.black45),
           prefixIcon: const Icon(Icons.search, color: Colors.black45),
           suffixIcon: _query.isEmpty
@@ -602,6 +603,46 @@ class _HomeScreenState extends State<HomeScreen> {
             borderRadius: BorderRadius.circular(8),
             borderSide: BorderSide.none,
           ),
+        ),
+      ),
+    );
+  }
+
+  /// Prominent section browser shown right under the search field, so a
+  /// customer can pick a category without opening the filter bar.
+  ///
+  /// Chips are built from the sections actually present in the listings, in
+  /// canonical [kCategories] order, with an "All" chip to clear the selection.
+  /// Hidden entirely when the shop only has one section — there is nothing to
+  /// browse between.
+  Widget _categoryBrowser(List<Car> all) {
+    final categories = _categoriesIn(all);
+    if (categories.length < 2) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 15),
+        child: Row(
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: const Text('All'),
+                selected: _category == null,
+                onSelected: (_) => setState(() => _category = null),
+              ),
+            ),
+            for (final c in categories)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(c),
+                  selected: _category == c,
+                  onSelected: (_) => setState(() => _category = c),
+                ),
+              ),
+          ],
         ),
       ),
     );
