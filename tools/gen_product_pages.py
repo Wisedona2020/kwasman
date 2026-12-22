@@ -117,7 +117,10 @@ def page_html(listing: dict, site: str) -> str:
     summary = description or f"{name} — {', '.join(b for b in bits if b)}"
 
     title = f"{name} — {price}" if price else name
-    canonical = f"{site}/p/{listing['id']}.html"
+    # firebase.json sets cleanUrls:true, so Hosting serves /p/<id>.html at
+    # /p/<id> and 301-redirects the .html form. Canonical must be the clean
+    # URL or every page advertises a redirect.
+    canonical = f"{site}/p/{listing['id']}"
 
     ld = {
         "@context": "https://schema.org",
@@ -198,7 +201,7 @@ def sitemap_xml(listings: list[dict], site: str) -> str:
     urls = [f"  <url><loc>{esc(site)}/</loc><changefreq>daily</changefreq></url>"]
     for listing in listings:
         urls.append(
-            f"  <url><loc>{esc(site)}/p/{listing['id']}.html</loc>"
+            f"  <url><loc>{esc(site)}/p/{listing['id']}</loc>"
             f"<changefreq>weekly</changefreq></url>"
         )
     return (
