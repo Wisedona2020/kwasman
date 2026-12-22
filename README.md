@@ -17,7 +17,7 @@ lib/
   widgets/banner_carousel.dart auto-advancing banner (replaces CSS @keyframes)
   widgets/car_card.dart        listing card with View Details + WhatsApp
   widgets/services_grid.dart   2-column services grid
-assets/images/                 banner1-3.jpg, corolla.jpg, rangerover.jpg
+assets/images/                 logo.png (listing photos are remote URLs)
 ```
 
 ## Setup
@@ -31,7 +31,9 @@ flutter run
 
 ## Notes
 
-- `assets/images/*.jpg` are 1x1 placeholder JPEGs. Replace them with real photos.
+- Listing and banner photos are remote URLs (Unsplash CDN for the samples,
+  Firebase Storage for admin uploads), so the app bundle stays small. A listing
+  with no photo renders a "photo coming soon" placeholder.
 - WhatsApp links use `https://wa.me/233244244216` via `url_launcher`.
 - Listings are hardcoded in `lib/data/sample_data.dart`. Swap for Firestore
   reads when you're ready.
@@ -59,8 +61,8 @@ picked up immediately.
 ### Before the first deploy
 
 - Run `flutterfire configure` to generate the real `lib/firebase_options.dart`
-  (it is gitignored; the committed one is a placeholder).
-- Replace the 1x1 placeholder JPEGs in `assets/images/` with real photos.
+  (it is gitignored, so it is never committed — CI regenerates it from repo
+  secrets).
 
 ## Admin dashboard
 
@@ -76,11 +78,13 @@ the dashboard, where listings can be created, edited and deleted.
 
 To make someone an admin, add their email to **both** files and redeploy.
 
-> **Configured admin:** `kwasmanapparel@gmail.com`. It is listed in both
-> `AdminService.adminEmails` and `firestore.rules`.
+> **Configured admins:** `kwasmanapparel@gmail.com` (owner) and
+> `wisedona2020@gmail.com` (developer). Both are listed in
+> `AdminService.adminEmails`, `firestore.rules`, and `storage.rules`.
 >
-> The rules also require `email_verified == true`, so an unverified sign-up
-> cannot claim admin.
+> The rules do **not** require `email_verified == true` — Google sign-in does
+> not reliably set that claim, and requiring it denied every admin write. The
+> email allowlist is the actual security boundary.
 >
 > If the allowlist ever holds a `REPLACE_WITH_…` placeholder,
 > `AdminService.isUnconfigured` is true and `isAdmin()` always returns false —

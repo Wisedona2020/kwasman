@@ -88,7 +88,10 @@ class _CarFormDialogState extends State<_CarFormDialog> {
     final c = widget.existing;
     _name = TextEditingController(text: c?.name ?? '');
     _price = TextEditingController(text: c?.price ?? '');
-    _imageAsset = c?.imageAsset ?? 'assets/images/corolla.jpg';
+    // Empty means "no photo yet" — [CarImage] renders the coming-soon
+    // placeholder. Previously this defaulted to a bundled 1x1 JPEG, which
+    // showed as a blank grey box until the admin picked a real photo.
+    _imageAsset = c?.imageAsset ?? '';
     _imageAssets = List<String>.of(c?.imageAssets ?? const <String>[]);
     _sold = c?.sold ?? false;
     _year = TextEditingController(text: c?.year?.toString() ?? '');

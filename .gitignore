@@ -34,6 +34,11 @@ web/firebase-config.js
 __pycache__/
 *.pyc
 
+# Local CI/deploy scratch output — never part of the app
+deploylog/
+deploylog.zip
+runs.json
+
 # OS
 .DS_Store
 Thumbs.db

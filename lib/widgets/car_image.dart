@@ -56,6 +56,11 @@ class CarImage extends StatelessWidget {
       );
     }
 
+    // No photo yet (a listing saved before a photo was picked). Skip
+    // Image.asset entirely: an empty path throws inside the asset bundle
+    // and logs a noisy error before errorBuilder can recover.
+    if (car.imageAsset.isEmpty) return _placeholder();
+
     return Image.asset(
       car.imageAsset,
       height: height,
