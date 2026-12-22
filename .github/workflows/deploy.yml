@@ -171,7 +171,13 @@ jobs:
           set -euo pipefail
           echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          export FIREBASE_ACCESS_TOKEN=$(gcloud auth print-access-token)
+          # Do NOT mint the token with `gcloud auth print-access-token` here:
+          # it ignores GOOGLE_APPLICATION_CREDENTIALS and reads gcloud's own
+          # credential store, which is empty on a fresh runner. Under
+          # `set -e` that command substitution fails the step before the
+          # script runs, leaving build/web/p/ empty and the SPA catch-all
+          # serving the Flutter shell for every /p/<id> URL.
+          # The script mints its own token from the service-account key.
           python3 tools/gen_product_pages.py \
             --out build/web \
             --site https://kwasman-link.web.app
