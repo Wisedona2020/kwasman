@@ -284,34 +284,64 @@ void main() {
 
   group('DeepLink', () {
     test('forCar builds the shareable listing URL', () {
-      expect(DeepLink.forCar('toyota-corolla'), 'https://kwasman-link.web.app/car/toyota-corolla');
+      expect(DeepLink.forCar('toyota-corolla'), 'https://kwasman-link.web.app/p/toyota-corolla');
+    });
+
+    test('forCar matches the canonical URL the SEO pages advertise', () {
+      // The generated page's canonical link and sitemap entry are both
+      // /p/<id>. A share link that differs points at a URL with no static
+      // page behind it.
+      expect(DeepLink.forCar('x'), contains('/p/x'));
     });
 
     test('carIdFrom reads a full URL', () {
       expect(
-        DeepLink.carIdFrom('https://kwasman-link.web.app/car/toyota-corolla'),
+        DeepLink.carIdFrom('https://kwasman-link.web.app/p/toyota-corolla'),
         'toyota-corolla',
       );
     });
 
     test('carIdFrom reads a path-only form', () {
-      expect(DeepLink.carIdFrom('/car/toyota-corolla'), 'toyota-corolla');
+      expect(DeepLink.carIdFrom('/p/toyota-corolla'), 'toyota-corolla');
     });
 
     test('carIdFrom reads the Flutter web hash form', () {
+      expect(
+        DeepLink.carIdFrom('https://kwasman-link.web.app/#/p/toyota-corolla'),
+        'toyota-corolla',
+      );
+    });
+
+    test('carIdFrom still reads legacy /car/ links', () {
+      // Links shared before the switch to /p/ are already in the wild.
+      expect(
+        DeepLink.carIdFrom('https://kwasman-link.web.app/car/toyota-corolla'),
+        'toyota-corolla',
+      );
+      expect(DeepLink.carIdFrom('/car/toyota-corolla'), 'toyota-corolla');
       expect(
         DeepLink.carIdFrom('https://kwasman-link.web.app/#/car/toyota-corolla'),
         'toyota-corolla',
       );
     });
 
+    test('carIdFrom reads the static page CTA query form', () {
+      // The generated SEO page's "View in app" button is /?car=<id>.
+      expect(
+        DeepLink.carIdFrom('https://kwasman-link.web.app/?car=toyota-corolla'),
+        'toyota-corolla',
+      );
+      expect(DeepLink.carIdFrom('/?car=toyota-corolla'), 'toyota-corolla');
+    });
+
     test('carIdFrom decodes a percent-encoded id', () {
-      expect(DeepLink.carIdFrom('/car/toyota%20corolla'), 'toyota corolla');
+      expect(DeepLink.carIdFrom('/p/toyota%20corolla'), 'toyota corolla');
     });
 
     test('carIdFrom ignores URLs that are not listing links', () {
       expect(DeepLink.carIdFrom('https://kwasman-link.web.app/'), isNull);
       expect(DeepLink.carIdFrom('https://kwasman-link.web.app/about'), isNull);
+      expect(DeepLink.carIdFrom('https://kwasman-link.web.app/p/'), isNull);
       expect(DeepLink.carIdFrom('https://kwasman-link.web.app/car/'), isNull);
     });
 
