@@ -648,13 +648,15 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Prominent section browser shown right under the search field, so a
   /// customer can pick a category without opening the filter bar.
   ///
-  /// Chips are built from the sections actually present in the listings, in
-  /// canonical [kCategories] order, with an "All" chip to clear the selection.
-  /// Hidden entirely when the shop only has one section — there is nothing to
-  /// browse between.
+  /// Chips are built from the canonical [kCategories] list so every shop
+  /// section is always reachable, even before it has listings — a customer
+  /// should be able to see what the shop sells without scrolling the filter
+  /// bar. Any custom section an admin typed in is appended after them.
   Widget _categoryBrowser(List<Car> all) {
-    final categories = _categoriesIn(all);
-    if (categories.length < 2) return const SizedBox.shrink();
+    final categories = <String>[
+      ...kCategories,
+      ..._categoriesIn(all).where((c) => !kCategories.contains(c)),
+    ];
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: SingleChildScrollView(
