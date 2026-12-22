@@ -14,6 +14,7 @@ class AdminService {
   /// security boundary, this one only hides the UI.
   static const Set<String> adminEmails = <String>{
     'kwasmanapparel@gmail.com',
+    'wisedona2020@gmail.com',
   };
 
   /// True while the allowlist still holds the unedited placeholder, which means

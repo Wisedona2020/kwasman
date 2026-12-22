@@ -23,7 +23,8 @@ service firebase.storage {
       return request.auth != null
         && request.auth.token.email != null
         && request.auth.token.email.lower() in [
-             'kwasmanapparel@gmail.com'
+             'kwasmanapparel@gmail.com',
+             'wisedona2020@gmail.com'
            ];
     }
 
