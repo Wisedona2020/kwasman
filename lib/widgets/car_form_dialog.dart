@@ -39,6 +39,7 @@ class _CarFormDialogState extends State<_CarFormDialog> {
   late final TextEditingController _price;
   late final TextEditingController _year;
   late final TextEditingController _mileage;
+  late final TextEditingController _description;
   late final TextEditingController _whatsapp;
   late final TextEditingController _make;
   late final TextEditingController _model;
@@ -96,6 +97,7 @@ class _CarFormDialogState extends State<_CarFormDialog> {
     _sold = c?.sold ?? false;
     _year = TextEditingController(text: c?.year?.toString() ?? '');
     _mileage = TextEditingController(text: c?.mileage ?? '');
+    _description = TextEditingController(text: c?.description ?? '');
     _whatsapp = TextEditingController(text: c?.whatsappMessage ?? '');
     _make = TextEditingController(text: c?.make ?? '');
     _model = TextEditingController(text: c?.model ?? '');
@@ -116,6 +118,7 @@ class _CarFormDialogState extends State<_CarFormDialog> {
     _price.dispose();
     _year.dispose();
     _mileage.dispose();
+    _description.dispose();
     _whatsapp.dispose();
     _make.dispose();
     _model.dispose();
@@ -343,6 +346,7 @@ class _CarFormDialogState extends State<_CarFormDialog> {
       year: isCar ? int.tryParse(_year.text.trim()) : null,
       condition: _condition,
       category: _category,
+      description: _optional(_description),
       mileage: isCar && _mileage.text.trim().isNotEmpty
           ? _mileage.text.trim()
           : null,
@@ -388,6 +392,11 @@ class _CarFormDialogState extends State<_CarFormDialog> {
                       setState(() => _category = v ?? kDefaultCategory),
                 ),
                 const SizedBox(height: 8),
+                // Free text for every section: this is what shoppers type
+                // into the search box, so it is the main way a product gets
+                // found by something other than its name.
+                _field(_description, 'Description',
+                    hint: 'Colour, size, storage, condition notes...'),
                 _photoPicker(),
                 _galleryPicker(),
                 // Vehicle attributes only make sense for the Cars section.

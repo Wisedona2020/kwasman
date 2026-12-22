@@ -156,6 +156,23 @@ jobs:
           cp web/flutter_service_worker.js build/web/flutter_service_worker.js
           echo "Installed custom service worker."
 
+      # Flutter web paints listings onto a canvas, so Googlebot sees an empty
+      # shell: no per-product URL, no title, no structured data. This step
+      # reads the public `cars` collection and writes one plain HTML page per
+      # listing into build/web/p/, plus sitemap.xml and robots.txt, so search
+      # engines have real documents to rank. The app itself is untouched.
+      - name: Generate crawlable product pages
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          export FIREBASE_ACCESS_TOKEN=$(gcloud auth print-access-token)
+          python3 tools/gen_product_pages.py \
+            --out build/web \
+            --site https://kwasman-link.web.app
+
       # Rules are not covered by action-hosting-deploy, so deploy them here.
       # Without this, edits to storage.rules / firestore.rules never reach
       # production and uploads fail with permission-denied.

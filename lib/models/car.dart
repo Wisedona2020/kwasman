@@ -35,6 +35,7 @@ class Car {
     this.year,
     this.condition = 'Used',
     this.category = kDefaultCategory,
+    this.description,
     this.mileage,
     this.priceMinor,
     this.make,
@@ -93,6 +94,11 @@ class Car {
   /// created before multi-category support keeps showing under Cars.
   final String category;
 
+  /// Free-text detail written by the admin — colour, size, storage, condition
+  /// notes, anything a shopper might type into the search box. Optional so
+  /// listings created before this field existed keep loading.
+  final String? description;
+
   final String? mileage;
 
   /// Price in minor units (pesewas), e.g. `GHS 120,000` -> `12000000`.
@@ -125,6 +131,7 @@ class Car {
         price,
         condition,
         category,
+        if (description != null) description!,
         if (year != null) '$year',
         if (mileage != null) mileage!,
         if (make != null) make!,
@@ -233,6 +240,7 @@ class Car {
         'year': year,
         'condition': condition,
         'category': category,
+        'description': description,
         'mileage': mileage,
         'priceMinor': priceMinor ?? parsePriceMinor(price),
         'make': make,
@@ -256,6 +264,7 @@ class Car {
       year: (map['year'] as num?)?.toInt(),
       condition: (map['condition'] ?? 'Used') as String,
       category: _normalizeCategory(map['category'] as String?),
+      description: map['description'] as String?,
       mileage: map['mileage'] as String?,
       // Older documents have no priceMinor; derive it from the display price
       // so sorting works without a data migration.
@@ -289,6 +298,7 @@ class Car {
     int? year,
     String? condition,
     String? category,
+    String? description,
     String? mileage,
     int? priceMinor,
     String? make,
@@ -309,6 +319,7 @@ class Car {
         year: year ?? this.year,
         condition: condition ?? this.condition,
         category: category ?? this.category,
+        description: description ?? this.description,
         mileage: mileage ?? this.mileage,
         priceMinor: priceMinor ?? this.priceMinor,
         make: make ?? this.make,
