@@ -29,6 +29,10 @@ import '../widgets/social_links.dart';
 import 'admin_dashboard.dart';
 import 'car_detail_screen.dart';
 
+/// Maximum number of slides in the hero carousel. Kept small so the page
+/// indicator dots stay readable and the loop feels snappy.
+const int _carouselMax = 6;
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -134,6 +138,36 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+  }
+
+  /// Picks listings for the hero carousel, interleaved across categories so
+  /// the slideshow shows the breadth of the shop instead of four cars in a
+  /// row. Sold listings are skipped, and the result is capped so the dots
+  /// stay readable.
+  List<Car> _carouselListings(List<Car> all) {
+    final byCategory = <String, List<Car>>{};
+    for (final car in all) {
+      if (car.sold) continue;
+      byCategory.putIfAbsent(car.category, () => <Car>[]).add(car);
+    }
+    if (byCategory.isEmpty) return const <Car>[];
+
+    // Round-robin across categories, taking one listing from each per pass.
+    final out = <Car>[];
+    var pass = 0;
+    while (out.length < _carouselMax && pass < 100) {
+      var added = false;
+      for (final list in byCategory.values) {
+        if (pass < list.length) {
+          out.add(list[pass]);
+          added = true;
+          if (out.length >= _carouselMax) break;
+        }
+      }
+      if (!added) break;
+      pass++;
+    }
+    return out;
   }
 
   void _toast(String message) {
@@ -358,7 +392,10 @@ class _HomeScreenState extends State<HomeScreen> {
     return ListView(
         padding: EdgeInsets.only(top: insets.top, bottom: insets.bottom),
         children: [
-          const BannerCarousel(assets: bannerAssets),
+          BannerCarousel(
+            listings: _carouselListings(all),
+            onTap: (car) => _openCar(car, all),
+          ),
           if (showingSamples) _sampleDataNotice(),
           _searchField(),
           _categoryBrowser(all),
