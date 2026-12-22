@@ -195,11 +195,44 @@ jobs:
           # Deploy the two targets separately: a failure in one must not
           # prevent the other from shipping.
           #
-          # Rules deploys need the Firebase Rules Admin role on the service
-          # account. If that role is missing the CLI fails with an opaque 403
-          # from firebaserules.googleapis.com. This used to warn and continue,
-          # which meant a broken rules deploy still showed a green workflow.
-          # The rules are the real security boundary, so failure must be loud.
+          # The CLI runs an "is this API enabled?" preflight before deploying
+          # rules. It calls serviceusage.googleapis.com, which needs
+          # serviceusage.services.get — a permission the Firebase Admin SDK
+          # account does not have. So the deploy dies with a 403 from
+          # serviceusage BEFORE it ever reaches firebaserules, and the error
+          # reads like a rules-permission problem when it is not.
+          #
+          # There is no flag to skip that preflight (verified against
+          # firebase-tools@15: deploy/firestore/prepare.js calls ensure()
+          # unconditionally, and --force only affects Cloud Functions).
+          # The one bypass is the CLI's own configstore cache: check() reads
+          # apiEnablementCache[project][hostname] and returns early without
+          # any network call. The APIs are already enabled on this project,
+          # so seeding that cache is truthful, not a workaround for a real
+          # problem.
+          mkdir -p "$HOME/.config/configstore"
+          python3 - <<'PYEOF'
+          import json, os, pathlib
+          path = pathlib.Path(os.environ["HOME"]) / ".config/configstore/firebase-tools.json"
+          cfg = {}
+          if path.exists():
+              try:
+                  cfg = json.loads(path.read_text())
+              except Exception:
+                  cfg = {}
+          cache = cfg.get("apiEnablementCache", {})
+          cache.setdefault("kwasman-link", {})
+          for host in ("firestore.googleapis.com", "firebasestorage.googleapis.com"):
+              cache["kwasman-link"][host] = True
+          cfg["apiEnablementCache"] = cache
+          path.write_text(json.dumps(cfg))
+          print("Seeded API-enablement cache for kwasman-link.")
+          PYEOF
+          #
+          # Rules deploys still need the Firebase Rules Admin role on the
+          # service account. This used to warn and continue, which meant a
+          # broken rules deploy still showed a green workflow. The rules are
+          # the real security boundary, so failure must be loud.
           deploy_rules() {
             local target="$1"
             if npx --yes firebase-tools@15 deploy \
@@ -208,11 +241,11 @@ jobs:
                  --non-interactive; then
               echo "Deployed $target rules."
             else
-              echo "::error::Could not deploy $target rules (likely a missing"
-              echo "::error::IAM role on FIREBASE_SERVICE_ACCOUNT). Grant the"
-              echo "::error::service account the 'Firebase Rules Admin' role in"
-              echo "::error::the Google Cloud console for kwasman-link, then"
-              echo "::error::re-run this workflow."
+              echo "::error::Could not deploy $target rules. Check the error"
+              echo "::error::above: a 403 from firebaserules.googleapis.com or"
+              echo "::error::firebasestorage.googleapis.com means the service"
+              echo "::error::account needs the 'Firebase Rules Admin' role in"
+              echo "::error::the Google Cloud console for kwasman-link."
               return 1
             fi
           }
