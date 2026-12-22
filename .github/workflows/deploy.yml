@@ -22,6 +22,9 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
+          # Pinned to match ci.yml. Floating on `stable` let a new Flutter
+          # release break the deploy without CI ever seeing it.
+          flutter-version: '3.35.3'
           channel: stable
           cache: true
 
@@ -188,25 +191,30 @@ jobs:
           #
           # Rules deploys need the Firebase Rules Admin role on the service
           # account. If that role is missing the CLI fails with an opaque 403
-          # from firebaserules.googleapis.com. We warn instead of failing so a
-          # rules-permission problem never blocks the web app from shipping.
+          # from firebaserules.googleapis.com. This used to warn and continue,
+          # which meant a broken rules deploy still showed a green workflow.
+          # The rules are the real security boundary, so failure must be loud.
           deploy_rules() {
             local target="$1"
-            if npx --yes firebase-tools@13 deploy \
+            if npx --yes firebase-tools@15 deploy \
                  --only "$target" \
                  --project kwasman-link \
                  --non-interactive; then
               echo "Deployed $target rules."
             else
-              echo "::warning::Could not deploy $target rules (likely a missing"
-              echo "::warning::IAM role on FIREBASE_SERVICE_ACCOUNT). Grant the"
-              echo "::warning::service account the 'Firebase Rules Admin' role in"
-              echo "::warning::the Google Cloud console for kwasman-link, then"
-              echo "::warning::re-run this workflow."
+              echo "::error::Could not deploy $target rules (likely a missing"
+              echo "::error::IAM role on FIREBASE_SERVICE_ACCOUNT). Grant the"
+              echo "::error::service account the 'Firebase Rules Admin' role in"
+              echo "::error::the Google Cloud console for kwasman-link, then"
+              echo "::error::re-run this workflow."
+              return 1
             fi
           }
-          deploy_rules firestore
-          deploy_rules storage
+          # Run both even if the first fails, then fail the step if either did.
+          rc=0
+          deploy_rules firestore || rc=1
+          deploy_rules storage || rc=1
+          exit $rc
 
       # Browser uploads to Cloud Storage are cross-origin requests. Without a
       # CORS policy on the bucket the browser blocks the PUT before it leaves
