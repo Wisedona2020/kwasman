@@ -100,7 +100,7 @@ class _RentalsSheet extends StatelessWidget {
                   shrinkWrap: true,
                   padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
                   itemCount: rentable.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
                   itemBuilder: (context, i) =>
                       _RentalTile(car: rentable[i]),
                 ),

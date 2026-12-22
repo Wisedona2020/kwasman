@@ -39,6 +39,11 @@ class _AdminDashboardState extends State<AdminDashboard> {
   /// null = show everything, false = on sale only, true = sold only.
   bool? _soldFilter;
 
+  /// null = show everything, true = rentable only. Rentals are a separate
+  /// axis from sold/on-sale, so this is its own filter rather than a fourth
+  /// value of [_soldFilter].
+  bool? _rentFilter;
+
   /// null = every section, otherwise the section being managed.
   String? _categoryFilter;
 
@@ -54,6 +59,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
     final q = _query.trim();
     return cars.where((car) {
       if (_soldFilter != null && car.sold != _soldFilter) return false;
+      if (_rentFilter != null && car.forRent != _rentFilter) return false;
       if (_categoryFilter != null && car.category != _categoryFilter) {
         return false;
       }
@@ -106,6 +112,19 @@ class _AdminDashboardState extends State<AdminDashboard> {
     _toast(updated.sold
         ? 'Marked "${car.name}" as sold.'
         : '"${car.name}" is back on sale.');
+  }
+
+  /// Flips the rent flag without opening the full form, mirroring
+  /// [_toggleSold]. Rentable cars appear in the shopper-facing Rentals sheet,
+  /// so this is the fastest way to publish or pull a vehicle from it.
+  Future<void> _toggleRent(Car car) async {
+    final updated = car.copyWith(forRent: !car.forRent);
+    await widget.repository.updateCar(updated);
+    if (!mounted) return;
+    _reload();
+    _toast(updated.forRent
+        ? '"${car.name}" is now available for rent.'
+        : '"${car.name}" is no longer listed for rent.');
   }
 
   Future<void> _delete(Car car) async {
@@ -474,6 +493,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
               _chip('On sale', false),
               const SizedBox(width: 8),
               _chip('Sold', true),
+              const SizedBox(width: 8),
+              _rentChip(),
             ],
           ),
           const SizedBox(height: 8),
@@ -520,6 +541,26 @@ class _AdminDashboardState extends State<AdminDashboard> {
       label: Text(label),
       selected: selected,
       onSelected: (_) => setState(() => _soldFilter = value),
+      backgroundColor: AppColors.surface,
+      selectedColor: AppColors.brand,
+      labelStyle: TextStyle(
+        color: selected ? AppColors.textPrimary : AppColors.textMuted,
+        fontSize: 13,
+      ),
+      side: BorderSide.none,
+      showCheckmark: false,
+    );
+  }
+
+  /// Toggles the rentable-only view. Unlike [_chip] this is a two-state
+  /// filter (off / rentable only) because "not for rent" is not a useful
+  /// view for the admin.
+  Widget _rentChip() {
+    final selected = _rentFilter == true;
+    return ChoiceChip(
+      label: const Text('For rent'),
+      selected: selected,
+      onSelected: (_) => setState(() => _rentFilter = selected ? null : true),
       backgroundColor: AppColors.surface,
       selectedColor: AppColors.brand,
       labelStyle: TextStyle(
@@ -598,6 +639,27 @@ class _AdminDashboardState extends State<AdminDashboard> {
                         ),
                       ),
                     ],
+                    if (car.forRent) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.brand.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Text(
+                          'RENT',
+                          style: TextStyle(
+                            color: AppColors.brand,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 2),
@@ -638,6 +700,16 @@ class _AdminDashboardState extends State<AdminDashboard> {
                 ? 'Put ${car.name} back on sale'
                 : 'Mark ${car.name} as sold',
             onPressed: () => _toggleSold(car),
+          ),
+          IconButton(
+            icon: Icon(
+              car.forRent ? Icons.car_rental : Icons.car_rental_outlined,
+              color: car.forRent ? AppColors.brand : AppColors.textMuted,
+            ),
+            tooltip: car.forRent
+                ? 'Remove ${car.name} from rentals'
+                : 'List ${car.name} for rent',
+            onPressed: () => _toggleRent(car),
           ),
           IconButton(
             icon: const Icon(Icons.edit, color: AppColors.textMuted),
