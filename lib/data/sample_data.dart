@@ -171,6 +171,106 @@ const List<Car> sampleCars = <Car>[
     transmission: 'Automatic',
     fuel: 'Petrol',
   ),
+
+  // --- Perfumes -----------------------------------------------------------
+  Car(
+    id: 'perfume-oud-royale',
+    name: 'Oud Royale Eau de Parfum 100ml',
+    price: 'GHS 480',
+    category: 'Perfumes',
+    imageAsset:
+        'https://images.unsplash.com/photo-1541643600914-78b084683601?auto=format&fit=crop&w=1200&q=80',
+    imageAssets: <String>[
+      'https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=1200&q=80',
+      'https://images.unsplash.com/photo-1587017539504-67cfbddac569?auto=format&fit=crop&w=1200&q=80',
+    ],
+    whatsappMessage: 'Hello I am interested in Oud Royale Eau de Parfum 100ml',
+    condition: 'New',
+    description:
+        'Long-lasting oriental oud with warm amber and sandalwood notes. '
+        'Unisex, 100ml sealed bottle.',
+    priceMinor: 48000,
+  ),
+  Car(
+    id: 'perfume-rose-blossom',
+    name: 'Rose Blossom Body Mist 250ml',
+    price: 'GHS 180',
+    category: 'Perfumes',
+    imageAsset:
+        'https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=1200&q=80',
+    imageAssets: <String>[
+      'https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=1200&q=80',
+    ],
+    whatsappMessage: 'Hello I am interested in Rose Blossom Body Mist 250ml',
+    condition: 'New',
+    description: 'Light everyday mist with fresh rose and vanilla.',
+    priceMinor: 18000,
+  ),
+
+  // --- Clothes ------------------------------------------------------------
+  Car(
+    id: 'clothes-ankara-dress',
+    name: 'Ankara Print Maxi Dress',
+    price: 'GHS 320',
+    category: 'Clothes',
+    imageAsset:
+        'https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=1200&q=80',
+    imageAssets: <String>[
+      'https://images.unsplash.com/photo-1539008835657-9e8e9680c956?auto=format&fit=crop&w=1200&q=80',
+    ],
+    whatsappMessage: 'Hello I am interested in Ankara Print Maxi Dress',
+    condition: 'New',
+    description:
+        'Handmade Ankara maxi dress, sizes S–XL available. Made in Ghana.',
+    priceMinor: 32000,
+  ),
+  Car(
+    id: 'clothes-denim-jacket',
+    name: 'Classic Denim Jacket',
+    price: 'GHS 260',
+    category: 'Clothes',
+    imageAsset:
+        'https://images.unsplash.com/photo-1544022613-e87ca75a784a?auto=format&fit=crop&w=1200&q=80',
+    imageAssets: <String>[
+      'https://images.unsplash.com/photo-1523205771623-e0faa4d2813d?auto=format&fit=crop&w=1200&q=80',
+    ],
+    whatsappMessage: 'Hello I am interested in Classic Denim Jacket',
+    condition: 'New',
+    description: 'Unisex washed denim jacket, medium weight.',
+    priceMinor: 26000,
+  ),
+
+  // --- Phones & Electronics ----------------------------------------------
+  Car(
+    id: 'phone-iphone-13',
+    name: 'iPhone 13 128GB',
+    price: 'GHS 5,800',
+    category: 'Phones & Electronics',
+    imageAsset:
+        'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=1200&q=80',
+    imageAssets: <String>[
+      'https://images.unsplash.com/photo-1510557880182-3d4d3cba35a5?auto=format&fit=crop&w=1200&q=80',
+    ],
+    whatsappMessage: 'Hello I am interested in iPhone 13 128GB',
+    condition: 'Used',
+    description: 'Clean UK-used iPhone 13, 128GB, battery health 89%.',
+    priceMinor: 580000,
+  ),
+  Car(
+    id: 'electronics-bluetooth-speaker',
+    name: 'Portable Bluetooth Speaker',
+    price: 'GHS 450',
+    category: 'Phones & Electronics',
+    imageAsset:
+        'https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?auto=format&fit=crop&w=1200&q=80',
+    imageAssets: <String>[
+      'https://images.unsplash.com/photo-1589003077984-894e133dabab?auto=format&fit=crop&w=1200&q=80',
+    ],
+    whatsappMessage: 'Hello I am interested in Portable Bluetooth Speaker',
+    condition: 'New',
+    description: 'Waterproof 20W speaker with 12-hour battery life.',
+    priceMinor: 45000,
+  ),
 ];
 
 /// Banner images for the auto-scrolling carousel.

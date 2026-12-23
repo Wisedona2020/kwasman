@@ -47,10 +47,115 @@ class _AdminDashboardState extends State<AdminDashboard> {
   /// null = every section, otherwise the section being managed.
   String? _categoryFilter;
 
+  /// Ids of listings ticked for a bulk action. Empty means selection mode is
+  /// off — the list renders exactly as it did before, so nothing changes for
+  /// an admin who never long-presses a row.
+  final Set<String> _selected = <String>{};
+
+  /// True while the bulk action bar is showing. Kept separate from
+  /// [_selected] so entering selection mode with nothing ticked is possible
+  /// (the bar explains what to do) and so cancelling clears both at once.
+  bool _selecting = false;
+
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _enterSelection([String? id]) {
+    setState(() {
+      _selecting = true;
+      if (id != null) _selected.add(id);
+    });
+  }
+
+  void _exitSelection() {
+    setState(() {
+      _selecting = false;
+      _selected.clear();
+    });
+  }
+
+  void _toggleSelected(String id) {
+    setState(() {
+      if (!_selected.remove(id)) _selected.add(id);
+    });
+  }
+
+  /// Ticks every listing currently visible, or clears the selection when they
+  /// are all already ticked. Operates on the filtered list, not the whole
+  /// collection, so "select all" after a filter does what the admin expects.
+  void _toggleSelectAll(List<Car> visible) {
+    final ids = visible.map((c) => c.id).toSet();
+    setState(() {
+      if (ids.isNotEmpty && _selected.containsAll(ids)) {
+        _selected.removeAll(ids);
+      } else {
+        _selected.addAll(ids);
+      }
+    });
+  }
+
+  /// Applies [transform] to every selected listing, then reloads once.
+  ///
+  /// Writes go out one at a time rather than in a Firestore batch: the
+  /// repository owns the write path (including its offline fallback), and a
+  /// batch would bypass that. The list is small enough that sequential writes
+  /// are not a bottleneck, and a partial failure still leaves the successful
+  /// writes applied.
+  Future<void> _bulkUpdate(
+    List<Car> cars,
+    Car Function(Car) transform,
+    String Function(int count) message,
+  ) async {
+    final targets =
+        cars.where((c) => _selected.contains(c.id)).toList(growable: false);
+    if (targets.isEmpty) return;
+    for (final car in targets) {
+      await widget.repository.updateCar(transform(car));
+    }
+    if (!mounted) return;
+    _exitSelection();
+    _reload();
+    _toast(message(targets.length));
+  }
+
+  Future<void> _bulkDelete(List<Car> cars) async {
+    final targets =
+        cars.where((c) => _selected.contains(c.id)).toList(growable: false);
+    if (targets.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Delete ${targets.length} listings?'),
+        content: Text(
+          '${targets.length == 1 ? 'This listing' : 'These listings'} will be '
+          'removed permanently, along with their photos.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    for (final car in targets) {
+      await widget.repository.deleteCar(car.id);
+      await _storage.deleteCarPhotos(car.id);
+    }
+    if (!mounted) return;
+    _exitSelection();
+    _reload();
+    _toast('Deleted ${targets.length} '
+        '${targets.length == 1 ? 'listing' : 'listings'}.');
   }
 
   /// Applies the search box and the sold filter to the loaded list. Reuses
@@ -247,9 +352,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   final visible = _visible(cars);
                   return Column(
                     children: [
-                      _statsBar(cars),
-                      _topPerformers(cars),
-                      _filterBar(),
+                      if (_selecting)
+                        _selectionBar(visible)
+                      else ...[
+                        _statsBar(cars),
+                        _topPerformers(cars),
+                        _filterBar(),
+                      ],
                       Expanded(
                         child: visible.isEmpty
                             ? _message('No listings match your filters.')
@@ -572,6 +681,141 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
+  /// Replaces the stats/top-performers/filter block while listings are being
+  /// selected. Shows the count, a select-all toggle, and the bulk actions.
+  Widget _selectionBar(List<Car> visible) {
+    final allTicked = visible.isNotEmpty &&
+        _selected.containsAll(visible.map((c) => c.id).toSet());
+    return Container(
+      width: double.infinity,
+      color: AppColors.surface,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              IconButton(
+                icon: const Icon(Icons.close, color: AppColors.textMuted),
+                tooltip: 'Cancel selection',
+                onPressed: _exitSelection,
+              ),
+              Expanded(
+                child: Text(
+                  _selected.isEmpty
+                      ? 'Tap listings to select'
+                      : '${_selected.length} selected',
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                onPressed:
+                    visible.isEmpty ? null : () => _toggleSelectAll(visible),
+                icon: Icon(
+                  allTicked ? Icons.check_box : Icons.check_box_outline_blank,
+                  size: 18,
+                ),
+                label: Text(allTicked ? 'Clear all' : 'Select all'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _bulkButton(
+                icon: Icons.sell_outlined,
+                label: 'Mark sold',
+                onPressed: _selected.isEmpty
+                    ? null
+                    : () => _bulkUpdate(
+                          visible,
+                          (c) => c.copyWith(sold: true),
+                          (n) => 'Marked $n ${n == 1 ? 'listing' : 'listings'} '
+                              'as sold.',
+                        ),
+              ),
+              _bulkButton(
+                icon: Icons.undo,
+                label: 'Back on sale',
+                onPressed: _selected.isEmpty
+                    ? null
+                    : () => _bulkUpdate(
+                          visible,
+                          (c) => c.copyWith(sold: false),
+                          (n) => 'Put $n ${n == 1 ? 'listing' : 'listings'} '
+                              'back on sale.',
+                        ),
+              ),
+              _bulkButton(
+                icon: Icons.car_rental,
+                label: 'List for rent',
+                onPressed: _selected.isEmpty
+                    ? null
+                    : () => _bulkUpdate(
+                          visible,
+                          (c) => c.copyWith(forRent: true),
+                          (n) => 'Listed $n ${n == 1 ? 'listing' : 'listings'} '
+                              'for rent.',
+                        ),
+              ),
+              _bulkButton(
+                icon: Icons.car_rental_outlined,
+                label: 'Remove from rent',
+                onPressed: _selected.isEmpty
+                    ? null
+                    : () => _bulkUpdate(
+                          visible,
+                          (c) => c.copyWith(forRent: false),
+                          (n) => 'Removed $n '
+                              '${n == 1 ? 'listing' : 'listings'} from rentals.',
+                        ),
+              ),
+              _bulkButton(
+                icon: Icons.delete_outline,
+                label: 'Delete',
+                color: Colors.redAccent,
+                onPressed: _selected.isEmpty ? null : () => _bulkDelete(visible),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// A compact outlined action button for the bulk bar. Disabled (greyed) when
+  /// nothing is selected, so the bar stays a stable size instead of reflowing.
+  Widget _bulkButton({
+    required IconData icon,
+    required String label,
+    required VoidCallback? onPressed,
+    Color color = AppColors.textPrimary,
+  }) {
+    final enabled = onPressed != null;
+    return OutlinedButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon, size: 16),
+      label: Text(label, style: const TextStyle(fontSize: 12)),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: color,
+        disabledForegroundColor: AppColors.textFaint,
+        side: BorderSide(
+          color: enabled
+              ? color.withValues(alpha: 0.4)
+              : AppColors.textFaint.withValues(alpha: 0.3),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        minimumSize: const Size(0, 34),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+    );
+  }
+
   Widget _message(String text) => Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -584,15 +828,37 @@ class _AdminDashboardState extends State<AdminDashboard> {
       );
 
   Widget _row(Car car) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        children: [
-          ClipRRect(
+    final ticked = _selected.contains(car.id);
+    return GestureDetector(
+      // Long-press starts selection mode with this listing ticked; once in
+      // selection mode a plain tap toggles, so the row's action buttons stay
+      // reachable only when not selecting.
+      onLongPress: _selecting ? null : () => _enterSelection(car.id),
+      onTap: _selecting ? () => _toggleSelected(car.id) : null,
+      child: Container(
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: _selecting
+              ? Border.all(
+                  color: ticked
+                      ? AppColors.brand
+                      : AppColors.textFaint.withValues(alpha: 0.3),
+                  width: ticked ? 2 : 1,
+                )
+              : null,
+        ),
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            if (_selecting) ...[
+              Icon(
+                ticked ? Icons.check_circle : Icons.radio_button_unchecked,
+                color: ticked ? AppColors.brand : AppColors.textMuted,
+              ),
+              const SizedBox(width: 10),
+            ],
+            ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: CarImage(
               car: car,
@@ -691,37 +957,43 @@ class _AdminDashboardState extends State<AdminDashboard> {
               ],
             ),
           ),
-          IconButton(
-            icon: Icon(
-              car.sold ? Icons.undo : Icons.sell_outlined,
-              color: AppColors.textMuted,
+          // Per-row actions are hidden while selecting: a tap on the row now
+          // means "toggle selection", and leaving live buttons next to it
+          // would make a mis-tap destructive.
+          if (!_selecting) ...[
+            IconButton(
+              icon: Icon(
+                car.sold ? Icons.undo : Icons.sell_outlined,
+                color: AppColors.textMuted,
+              ),
+              tooltip: car.sold
+                  ? 'Put ${car.name} back on sale'
+                  : 'Mark ${car.name} as sold',
+              onPressed: () => _toggleSold(car),
             ),
-            tooltip: car.sold
-                ? 'Put ${car.name} back on sale'
-                : 'Mark ${car.name} as sold',
-            onPressed: () => _toggleSold(car),
-          ),
-          IconButton(
-            icon: Icon(
-              car.forRent ? Icons.car_rental : Icons.car_rental_outlined,
-              color: car.forRent ? AppColors.brand : AppColors.textMuted,
+            IconButton(
+              icon: Icon(
+                car.forRent ? Icons.car_rental : Icons.car_rental_outlined,
+                color: car.forRent ? AppColors.brand : AppColors.textMuted,
+              ),
+              tooltip: car.forRent
+                  ? 'Remove ${car.name} from rentals'
+                  : 'List ${car.name} for rent',
+              onPressed: () => _toggleRent(car),
             ),
-            tooltip: car.forRent
-                ? 'Remove ${car.name} from rentals'
-                : 'List ${car.name} for rent',
-            onPressed: () => _toggleRent(car),
-          ),
-          IconButton(
-            icon: const Icon(Icons.edit, color: AppColors.textMuted),
-            tooltip: 'Edit ${car.name}',
-            onPressed: () => _edit(car),
-          ),
-          IconButton(
-            icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-            tooltip: 'Delete ${car.name}',
-            onPressed: () => _delete(car),
-          ),
+            IconButton(
+              icon: const Icon(Icons.edit, color: AppColors.textMuted),
+              tooltip: 'Edit ${car.name}',
+              onPressed: () => _edit(car),
+            ),
+            IconButton(
+              icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+              tooltip: 'Delete ${car.name}',
+              onPressed: () => _delete(car),
+            ),
+          ],
         ],
+      ),
       ),
     );
   }
