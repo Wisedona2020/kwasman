@@ -6,6 +6,9 @@
 class SiteSettings {
   const SiteSettings({
     this.whatsappNumber,
+    this.phonePrimary,
+    this.phoneSecondary,
+    this.address,
     this.facebookUrl,
     this.instagramUrl,
     this.tiktokUrl,
@@ -15,6 +18,14 @@ class SiteSettings {
 
   /// International format, digits only (e.g. `233244244216`).
   final String? whatsappNumber;
+
+  /// Display phone numbers, e.g. `0244244216`.
+  final String? phonePrimary;
+  final String? phoneSecondary;
+
+  /// Shop address shown in the contact section and used for the map link.
+  final String? address;
+
   final String? facebookUrl;
   final String? instagramUrl;
   final String? tiktokUrl;
@@ -25,6 +36,9 @@ class SiteSettings {
 
   factory SiteSettings.fromMap(Map<String, dynamic> map) => SiteSettings(
         whatsappNumber: _str(map['whatsappNumber']),
+        phonePrimary: _str(map['phonePrimary']),
+        phoneSecondary: _str(map['phoneSecondary']),
+        address: _str(map['address']),
         facebookUrl: _str(map['facebookUrl']),
         instagramUrl: _str(map['instagramUrl']),
         tiktokUrl: _str(map['tiktokUrl']),
@@ -34,6 +48,9 @@ class SiteSettings {
 
   Map<String, dynamic> toMap() => <String, dynamic>{
         'whatsappNumber': whatsappNumber,
+        'phonePrimary': phonePrimary,
+        'phoneSecondary': phoneSecondary,
+        'address': address,
         'facebookUrl': facebookUrl,
         'instagramUrl': instagramUrl,
         'tiktokUrl': tiktokUrl,
@@ -43,6 +60,9 @@ class SiteSettings {
 
   SiteSettings copyWith({
     String? whatsappNumber,
+    String? phonePrimary,
+    String? phoneSecondary,
+    String? address,
     String? facebookUrl,
     String? instagramUrl,
     String? tiktokUrl,
@@ -51,6 +71,9 @@ class SiteSettings {
   }) =>
       SiteSettings(
         whatsappNumber: whatsappNumber ?? this.whatsappNumber,
+        phonePrimary: phonePrimary ?? this.phonePrimary,
+        phoneSecondary: phoneSecondary ?? this.phoneSecondary,
+        address: address ?? this.address,
         facebookUrl: facebookUrl ?? this.facebookUrl,
         instagramUrl: instagramUrl ?? this.instagramUrl,
         tiktokUrl: tiktokUrl ?? this.tiktokUrl,

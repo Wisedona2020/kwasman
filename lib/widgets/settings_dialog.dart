@@ -27,6 +27,9 @@ class _SettingsDialog extends StatefulWidget {
 
 class _SettingsDialogState extends State<_SettingsDialog> {
   late final TextEditingController _whatsapp;
+  late final TextEditingController _phonePrimary;
+  late final TextEditingController _phoneSecondary;
+  late final TextEditingController _address;
   late final TextEditingController _facebook;
   late final TextEditingController _instagram;
   late final TextEditingController _tiktok;
@@ -37,6 +40,10 @@ class _SettingsDialogState extends State<_SettingsDialog> {
   void initState() {
     super.initState();
     _whatsapp = TextEditingController(text: widget.initial.whatsappNumber);
+    _phonePrimary = TextEditingController(text: widget.initial.phonePrimary);
+    _phoneSecondary =
+        TextEditingController(text: widget.initial.phoneSecondary);
+    _address = TextEditingController(text: widget.initial.address);
     _facebook = TextEditingController(text: widget.initial.facebookUrl);
     _instagram = TextEditingController(text: widget.initial.instagramUrl);
     _tiktok = TextEditingController(text: widget.initial.tiktokUrl);
@@ -47,6 +54,9 @@ class _SettingsDialogState extends State<_SettingsDialog> {
   @override
   void dispose() {
     _whatsapp.dispose();
+    _phonePrimary.dispose();
+    _phoneSecondary.dispose();
+    _address.dispose();
     _facebook.dispose();
     _instagram.dispose();
     _tiktok.dispose();
@@ -73,6 +83,12 @@ class _SettingsDialogState extends State<_SettingsDialog> {
       context,
       SiteSettings(
         whatsappNumber: number.isEmpty ? null : number,
+        phonePrimary:
+            _phonePrimary.text.trim().isEmpty ? null : _phonePrimary.text.trim(),
+        phoneSecondary: _phoneSecondary.text.trim().isEmpty
+            ? null
+            : _phoneSecondary.text.trim(),
+        address: _address.text.trim().isEmpty ? null : _address.text.trim(),
         facebookUrl: _facebook.text.trim().isEmpty ? null : _facebook.text.trim(),
         instagramUrl:
             _instagram.text.trim().isEmpty ? null : _instagram.text.trim(),
@@ -130,6 +146,19 @@ class _SettingsDialogState extends State<_SettingsDialog> {
               'e.g. 233244244216',
               keyboard: TextInputType.phone,
             ),
+            _field(
+              _phonePrimary,
+              'Primary phone',
+              'e.g. 0244244216',
+              keyboard: TextInputType.phone,
+            ),
+            _field(
+              _phoneSecondary,
+              'Secondary phone',
+              'e.g. 0277226038',
+              keyboard: TextInputType.phone,
+            ),
+            _field(_address, 'Shop address', 'e.g. Awoshie, Nii Bortey Junction'),
             _field(_facebook, 'Facebook URL', 'https://facebook.com/...'),
             _field(_instagram, 'Instagram URL', 'https://instagram.com/...'),
             _field(_tiktok, 'TikTok URL', 'https://tiktok.com/@...'),

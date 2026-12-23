@@ -792,22 +792,31 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _contactSection(SiteSettings settings) {
+    // Admin-editable values, falling back to the built-in defaults when the
+    // field has not been configured yet.
+    final phonePrimary = settings.phonePrimary ?? BusinessInfo.phonePrimary;
+    final phoneSecondary =
+        settings.phoneSecondary ?? BusinessInfo.phoneSecondary;
+    final address = settings.address ?? BusinessInfo.address;
+    final phones = phoneSecondary.isEmpty
+        ? phonePrimary
+        : '$phonePrimary / $phoneSecondary';
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 15),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '📞 ${BusinessInfo.phonePrimary} / ${BusinessInfo.phoneSecondary}',
-            style: TextStyle(
+          Text(
+            '📞 $phones',
+            style: const TextStyle(
               color: AppColors.textPrimary,
               fontSize: 15,
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
-            '📍 ${BusinessInfo.address}',
-            style: TextStyle(
+          Text(
+            '📍 $address',
+            style: const TextStyle(
               color: AppColors.textPrimary,
               fontSize: 15,
             ),
@@ -830,7 +839,7 @@ class _HomeScreenState extends State<HomeScreen> {
             label: 'Open Location in Google Maps',
             color: AppColors.brand,
             icon: Icons.location_on_outlined,
-            onPressed: () => openBusinessLocation(context),
+            onPressed: () => openBusinessLocation(context, address: address),
           ),
           const SizedBox(height: 14),
           SocialLinks(settings: settings),

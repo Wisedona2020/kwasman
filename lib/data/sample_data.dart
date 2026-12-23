@@ -29,10 +29,17 @@ class BusinessInfo {
   /// Google Maps search for the shop address. Uses the official maps.google.com
   /// URL scheme so it opens the Maps app on mobile and Maps in the browser
   /// elsewhere, with no API key required.
-  static Uri mapsUri() => Uri.parse(
-        'https://www.google.com/maps/search/?api=1'
-        '&query=${Uri.encodeComponent('$name, $address')}',
-      );
+  /// Pass [address] to use the admin-configured address; falls back to the
+  /// built-in default when null or blank.
+  static Uri mapsUri({String? address}) {
+    final a = (address == null || address.trim().isEmpty)
+        ? BusinessInfo.address
+        : address.trim();
+    return Uri.parse(
+      'https://www.google.com/maps/search/?api=1'
+      '&query=${Uri.encodeComponent('$name, $a')}',
+    );
+  }
 
   /// Keyless Google Maps embed URL, used for the in-app map preview on web.
   /// The `output=embed` endpoint needs no API key.

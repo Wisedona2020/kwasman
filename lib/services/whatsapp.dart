@@ -44,8 +44,9 @@ Future<void> openWhatsApp(
 
 /// Opens Google Maps at the business location so the customer can see where
 /// the shop is and get directions.
-Future<void> openBusinessLocation(BuildContext context) async {
-  final uri = BusinessInfo.mapsUri();
+Future<void> openBusinessLocation(BuildContext context,
+    {String? address}) async {
+  final uri = BusinessInfo.mapsUri(address: address);
   final messenger = ScaffoldMessenger.of(context);
 
   try {
