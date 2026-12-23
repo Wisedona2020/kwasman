@@ -1,44 +1,24 @@
 import 'package:flutter/material.dart';
 
 import '../data/sample_data.dart';
-import '../models/car.dart';
 import '../services/whatsapp.dart';
 import '../theme/app_theme.dart';
-import 'rentals_sheet.dart';
 
 /// Two-column grid of service tiles.
 class ServicesGrid extends StatelessWidget {
-  const ServicesGrid({super.key, this.whatsappNumber, this.cars = const []});
+  const ServicesGrid({super.key, this.whatsappNumber});
 
   /// Admin-configured WhatsApp number; falls back to the built-in default.
   final String? whatsappNumber;
 
-  /// All known listings. Used by the Rentals tile to show the cars that are
-  /// actually marked for rent instead of sending a generic message.
-  final List<Car> cars;
-
-  /// Rentals opens a picker of the cars actually marked for rent, so the
-  /// WhatsApp chat opens naming the vehicle. Every other tile keeps the
-  /// generic pre-filled message.
+  /// Every tile opens WhatsApp in one tap with its pre-filled message.
+  ///
+  /// Rentals used to open a picker sheet first, which added a step between
+  /// the tap and the chat. It now behaves like every other tile.
   Future<void> _onTap(
     BuildContext context,
     ({IconData icon, String label, String whatsappMessage}) s,
   ) async {
-    if (s.label == 'Rentals') {
-      final chosen = await showRentalsSheet(
-        context,
-        cars: cars,
-        whatsappNumber: whatsappNumber,
-      );
-      if (chosen == null) return;
-      if (!context.mounted) return;
-      await openWhatsApp(
-        context,
-        'Hello Kwasman Links Ventures, I want to rent ${chosen.name}.',
-        number: whatsappNumber,
-      );
-      return;
-    }
     await openWhatsApp(context, s.whatsappMessage, number: whatsappNumber);
   }
 
