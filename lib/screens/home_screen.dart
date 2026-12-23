@@ -52,6 +52,10 @@ class _HomeScreenState extends State<HomeScreen> {
   CarSort _sort = CarSort.newest;
   String? _condition;
 
+  /// Anchor for the listings section, so tapping a category button can scroll
+  /// the shopper down to the results it just filtered.
+  final GlobalKey _listingsKey = GlobalKey();
+
   /// Selected shop section, or null for "All".
   String? _category;
   PriceBand? _priceBand;
@@ -400,9 +404,12 @@ class _HomeScreenState extends State<HomeScreen> {
           _searchField(),
           _categoryBrowser(all),
           _recentlyViewedRow(all, settings.whatsappNumber),
-          _sectionTitle(_category == null
-              ? 'Featured Listings'
-              : 'Featured ${_category!}'),
+          KeyedSubtree(
+            key: _listingsKey,
+            child: _sectionTitle(_category == null
+                ? 'Featured Listings'
+                : 'Featured ${_category!}'),
+          ),
           CarFilterBar(
             sort: _sort,
             condition: _condition,
@@ -648,13 +655,34 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// Icon shown on each category button, so a shopper can scan the strip at a
+  /// glance instead of reading every label.
+  IconData _categoryIcon(String category) {
+    switch (category) {
+      case 'Cars / Spare Parts':
+        return Icons.directions_car_filled_outlined;
+      case 'Perfumes':
+        return Icons.spa_outlined;
+      case 'Clothes':
+        return Icons.checkroom_outlined;
+      case 'Phones & Electronics':
+        return Icons.smartphone_outlined;
+      default:
+        return Icons.category_outlined;
+    }
+  }
+
   /// Prominent section browser shown right under the search field, so a
   /// customer can pick a category without opening the filter bar.
   ///
-  /// Chips are built from the canonical [kCategories] list so every shop
+  /// Buttons are built from the canonical [kCategories] list so every shop
   /// section is always reachable, even before it has listings — a customer
   /// should be able to see what the shop sells without scrolling the filter
   /// bar. Any custom section an admin typed in is appended after them.
+  ///
+  /// Tapping a button filters the list *and* scrolls down to it, so the tap
+  /// always produces a visible result even when the shopper is at the top of
+  /// the page.
   Widget _categoryBrowser(List<Car> all) {
     final categories = <String>[
       ...kCategories,
@@ -667,24 +695,83 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 15),
         child: Row(
           children: [
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                label: const Text('All'),
-                selected: _category == null,
-                onSelected: (_) => setState(() => _category = null),
-              ),
+            _categoryButton(
+              label: 'All',
+              icon: Icons.grid_view_outlined,
+              selected: _category == null,
+              onTap: () => _selectCategory(null),
             ),
             for (final c in categories)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: Text(c),
-                  selected: _category == c,
-                  onSelected: (_) => setState(() => _category = c),
-                ),
+              _categoryButton(
+                label: c,
+                icon: _categoryIcon(c),
+                selected: _category == c,
+                onTap: () => _selectCategory(c),
               ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// Applies a category filter and brings the filtered listings into view.
+  void _selectCategory(String? category) {
+    setState(() => _category = category);
+    final target = _listingsKey.currentContext;
+    if (target != null) {
+      Scrollable.ensureVisible(
+        target,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
+        alignment: 0.05,
+      );
+    }
+  }
+
+  /// One tappable category button in the strip under the search field.
+  Widget _categoryButton({
+    required String label,
+    required IconData icon,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Material(
+        color: selected ? AppColors.brand : Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        elevation: selected ? 2 : 0,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: selected ? AppColors.brand : Colors.black12,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  size: 18,
+                  color: selected ? Colors.white : AppColors.brand,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: selected ? FontWeight.bold : FontWeight.w600,
+                    color: selected ? Colors.white : AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
