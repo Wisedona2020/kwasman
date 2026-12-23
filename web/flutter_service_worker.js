@@ -3,7 +3,9 @@
 // Kwasman Links Ventures — PWA service worker.
 // Cache-first for the app shell so the installed app opens offline.
 
-const CACHE_NAME = 'kwasman-v2';
+// Bump this whenever the app shell changes. The page compares the running
+// worker's cache name against the freshly-fetched one to detect an update.
+const CACHE_NAME = 'kwasman-v3';
 
 // App shell: the minimum needed to boot the Flutter web app.
 const APP_SHELL = [
@@ -46,6 +48,25 @@ self.addEventListener('activate', (event) => {
       ))
       .then(() => self.clients.claim())
   );
+});
+
+// The page asks for this when the user accepts an update. skipWaiting()
+// alone is not enough: the new worker activates but the page keeps running
+// the old JS until it reloads, so we tell the page to reload once we are in
+// control.
+self.addEventListener('message', (event) => {
+  const data = event.data || {};
+  if (data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+  if (data.type === 'GET_VERSION') {
+    const reply = { type: 'VERSION', cacheName: CACHE_NAME };
+    if (event.ports && event.ports[0]) {
+      event.ports[0].postMessage(reply);
+    } else if (event.source) {
+      event.source.postMessage(reply);
+    }
+  }
 });
 
 self.addEventListener('fetch', (event) => {

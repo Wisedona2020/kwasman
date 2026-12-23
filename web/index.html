@@ -178,6 +178,47 @@
         animation: none;
       }
     }
+
+    /* PWA install / update banners. Fixed to the bottom, above the Flutter
+       canvas, and hidden until JS adds .visible. */
+    .pwa-banner {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 9999;
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+      background: #1E293B;
+      border-top: 1px solid rgba(249, 115, 22, 0.45);
+      box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.45);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: #F8FAFC;
+      font-size: 14px;
+      line-height: 1.35;
+    }
+    .pwa-banner.visible { display: flex; }
+    .pwa-banner .pwa-msg { flex: 1 1 auto; }
+    .pwa-banner .pwa-btn {
+      flex: 0 0 auto;
+      padding: 9px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(248, 250, 252, 0.28);
+      background: transparent;
+      color: #F8FAFC;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .pwa-banner .pwa-btn-primary {
+      background: #F97316;
+      border-color: #F97316;
+      color: #0F172A;
+    }
+    .pwa-banner .pwa-btn:active { transform: scale(0.97); }
   </style>
 </head>
 <body>
@@ -201,16 +242,178 @@
   </script>
 
   <script>
-    // Register the service worker so the PWA is installable and works offline.
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', function () {
-        navigator.serviceWorker
-          .register('flutter_service_worker.js', { scope: './' })
-          .catch(function (err) {
-            console.warn('Service worker registration failed:', err);
+    // ---------------------------------------------------------------------
+    // PWA: install prompt + update prompt.
+    //
+    // Two independent things happen here:
+    //
+    // 1. INSTALL. Chrome/Edge fire `beforeinstallprompt` when the app meets
+    //    the installability criteria. We stash the event and show our own
+    //    button, because the browser's mini-infobar is easy to miss and
+    //    cannot be styled. If the app is already installed (standalone
+    //    display mode, or `appinstalled` already fired) we never show it.
+    //
+    // 2. UPDATE. The service worker is cache-first, so a new deploy would
+    //    otherwise sit unused until the user happened to hard-reload. We
+    //    watch for a worker in the `waiting` state and offer a reload. The
+    //    user is never reloaded out from under their work.
+    // ---------------------------------------------------------------------
+    (function () {
+      var DISMISS_KEY = 'kwasman.pwa.dismissed';
+
+      // --- shared banner plumbing -------------------------------------
+      function banner(id) {
+        var el = document.getElementById(id);
+        if (el) return el;
+        el = document.createElement('div');
+        el.id = id;
+        el.className = 'pwa-banner';
+        el.setAttribute('role', 'status');
+        el.setAttribute('aria-live', 'polite');
+        document.body.appendChild(el);
+        return el;
+      }
+
+      function showBanner(id, text, actionLabel, onAction, dismissLabel) {
+        var el = banner(id);
+        el.innerHTML = '';
+        var msg = document.createElement('span');
+        msg.className = 'pwa-msg';
+        msg.textContent = text;
+        el.appendChild(msg);
+
+        if (actionLabel) {
+          var btn = document.createElement('button');
+          btn.className = 'pwa-btn pwa-btn-primary';
+          btn.type = 'button';
+          btn.textContent = actionLabel;
+          btn.addEventListener('click', function () {
+            hideBanner(id);
+            onAction();
           });
+          el.appendChild(btn);
+        }
+
+        if (dismissLabel) {
+          var close = document.createElement('button');
+          close.className = 'pwa-btn';
+          close.type = 'button';
+          close.textContent = dismissLabel;
+          close.addEventListener('click', function () { hideBanner(id); });
+          el.appendChild(close);
+        }
+
+        el.classList.add('visible');
+      }
+
+      function hideBanner(id) {
+        var el = document.getElementById(id);
+        if (el) el.classList.remove('visible');
+      }
+
+      // --- 1. install --------------------------------------------------
+      var deferredPrompt = null;
+
+      function isStandalone() {
+        return (window.matchMedia &&
+                window.matchMedia('(display-mode: standalone)').matches) ||
+               window.navigator.standalone === true;
+      }
+
+      window.addEventListener('beforeinstallprompt', function (e) {
+        // Stop the browser's own prompt; we show ours instead.
+        e.preventDefault();
+        deferredPrompt = e;
+        if (isStandalone()) return;
+        if (sessionStorage.getItem(DISMISS_KEY) === '1') return;
+        showBanner(
+          'pwa-install',
+          'Install Kwasman for quick access and offline browsing.',
+          'Install',
+          function () {
+            if (!deferredPrompt) return;
+            deferredPrompt.prompt();
+            deferredPrompt.userChoice.then(function (choice) {
+              if (choice && choice.outcome === 'accepted') {
+                deferredPrompt = null;
+              }
+            });
+          },
+          'Not now'
+        );
       });
-    }
+
+      // Remember a dismissal for the rest of the session so we do not nag.
+      document.addEventListener('click', function (e) {
+        var t = e.target;
+        if (t && t.classList && t.classList.contains('pwa-btn') &&
+            t.textContent === 'Not now') {
+          sessionStorage.setItem(DISMISS_KEY, '1');
+        }
+      });
+
+      window.addEventListener('appinstalled', function () {
+        deferredPrompt = null;
+        hideBanner('pwa-install');
+      });
+
+      // --- 2. update ---------------------------------------------------
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker
+            .register('flutter_service_worker.js', { scope: './' })
+            .then(function (reg) {
+              // A worker already waiting from a previous visit.
+              if (reg.waiting) offerUpdate(reg.waiting);
+
+              // A new worker finished installing.
+              reg.addEventListener('updatefound', function () {
+                var installing = reg.installing;
+                if (!installing) return;
+                installing.addEventListener('statechange', function () {
+                  if (installing.state === 'installed' &&
+                      navigator.serviceWorker.controller) {
+                    offerUpdate(installing);
+                  }
+                });
+              });
+
+              // Check for a new deploy when the app regains focus, so a
+              // long-lived installed app still notices updates.
+              document.addEventListener('visibilitychange', function () {
+                if (document.visibilityState === 'visible') {
+                  reg.update().catch(function () {});
+                }
+              });
+            })
+            .catch(function (err) {
+              console.warn('Service worker registration failed:', err);
+            });
+
+          // Reload once the new worker takes control.
+          var reloaded = false;
+          navigator.serviceWorker.addEventListener('controllerchange', function () {
+            if (reloaded) return;
+            reloaded = true;
+            window.location.reload();
+          });
+        });
+      }
+
+      function offerUpdate(worker) {
+        showBanner(
+          'pwa-update',
+          'A new version of Kwasman is available.',
+          'Update now',
+          function () {
+            // Ask the waiting worker to activate; controllerchange then
+            // triggers the reload above.
+            worker.postMessage({ type: 'SKIP_WAITING' });
+          },
+          'Later'
+        );
+      }
+    })();
   </script>
 
   <script src="flutter_bootstrap.js" async></script>

@@ -245,9 +245,14 @@ jobs:
               rm -f "$log"
               return 0
             fi
-            # The two failure modes need different fixes, and the raw CLI
-            # error does not say which one you hit. Distinguish them so the
-            # next person does not grant a role that was never the problem.
+            # The failure modes need different fixes, and the raw CLI error
+            # does not say which one you hit. Distinguish them so the next
+            # person does not grant a role that was never the problem.
+            #
+            # Order matters: the storage API-disabled message is itself a
+            # 403, so a bare "permission denied" check would misclassify it
+            # as an IAM problem and send someone off to grant a role that
+            # cannot fix it. Test for the API-disabled wording first.
             if grep -qi 'has not been used in project\|is disabled' "$log"; then
               echo "::error::$target rules: the API is not enabled (or the"
               echo "::error::default bucket was never provisioned) on"
@@ -255,11 +260,15 @@ jobs:
               echo "::error::Open Firebase Console -> Storage for kwasman-link"
               echo "::error::and click Get Started to provision the default"
               echo "::error::bucket, then re-run this workflow."
+            elif grep -qi 'firebaserules\|:test' "$log"; then
+              echo "::error::$target rules: the service account cannot call"
+              echo "::error::firebaserules.googleapis.com. Grant it the"
+              echo "::error::'Firebase Rules Admin' role"
+              echo "::error::(roles/firebaserules.admin) on kwasman-link in"
+              echo "::error::the Google Cloud console, then re-run."
             else
-              echo "::error::$target rules: permission denied. Grant the"
-              echo "::error::service account the 'Firebase Rules Admin' role"
-              echo "::error::(roles/firebaserules.admin) in the Google Cloud"
-              echo "::error::console for kwasman-link, then re-run."
+              echo "::error::$target rules: deploy failed for an"
+              echo "::error::unclassified reason. See the CLI output above."
             fi
             rm -f "$log"
             return 1
