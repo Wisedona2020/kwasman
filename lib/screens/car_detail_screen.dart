@@ -25,6 +25,7 @@ class CarDetailScreen extends StatefulWidget {
     this.recentlyViewed,
     this.whatsappNumber,
     this.similar = const <Car>[],
+    this.similarFor,
   });
 
   final Car car;
@@ -34,6 +35,11 @@ class CarDetailScreen extends StatefulWidget {
 
   /// Other listings to suggest at the bottom, usually same make or body type.
   final List<Car> similar;
+
+  /// Recomputes the suggestions for a listing opened from this screen, so a
+  /// suggestion tapped here still gets suggestions of its own instead of
+  /// landing on a dead end.
+  final List<Car> Function(Car car)? similarFor;
 
   @override
   State<CarDetailScreen> createState() => _CarDetailScreenState();
@@ -136,7 +142,9 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
                     CarCard(
                       car: other,
                       favourites: widget.favourites,
+                      recentlyViewed: widget.recentlyViewed,
                       whatsappNumber: widget.whatsappNumber,
+                      similar: widget.similarFor?.call(other) ?? const <Car>[],
                     ),
                 ],
                 const SizedBox(height: 90),

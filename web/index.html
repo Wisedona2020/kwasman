@@ -9,15 +9,18 @@
   <meta name="keywords" content="Kwasman Links Ventures, cars for sale, car rental, spare parts, perfumes, clothes, phones, DV plates, car diagnostics, key replacement, Ghana">
   <meta name="author" content="Kwasman Links Ventures">
   <meta name="robots" content="index, follow, max-image-preview:large">
-  <link rel="canonical" href="https://kwasman-link.web.app/">
+  <link rel="canonical" href="https://kwasmanlink.web.app/">
 
   <!-- Open Graph: rich previews when the site is shared on social/chat apps. -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Kwasman Links Ventures">
   <meta property="og:title" content="Kwasman Links Ventures — Rent, Buy, Sell &amp; Swap">
   <meta property="og:description" content="Cars, spare parts, perfumes, clothes and phones. Rent, buy, sell and swap — plus diagnostics, key replacement and DV plates.">
-  <meta property="og:url" content="https://kwasman-link.web.app/">
-  <meta property="og:image" content="https://kwasman-link.web.app/icons/Icon-512.png">
+  <meta property="og:url" content="https://kwasmanlink.web.app/">
+  <meta property="og:image" content="https://kwasmanlink.web.app/icons/Icon-512.png">
+  <meta property="og:image:width" content="512">
+  <meta property="og:image:height" content="512">
+  <meta property="og:image:type" content="image/png">
   <meta property="og:image:alt" content="Kwasman Links Ventures">
   <meta property="og:locale" content="en_US">
 
@@ -25,7 +28,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Kwasman Links Ventures — Rent, Buy, Sell &amp; Swap">
   <meta name="twitter:description" content="Cars, spare parts, perfumes, clothes and phones. Rent, buy, sell and swap — plus diagnostics, key replacement and DV plates.">
-  <meta name="twitter:image" content="https://kwasman-link.web.app/icons/Icon-512.png">
+  <meta name="twitter:image" content="https://kwasmanlink.web.app/icons/Icon-512.png">
 
   <!-- Structured data: identifies the business and the site to search engines. -->
   <script type="application/ld+json">
@@ -34,19 +37,45 @@
     "@graph": [
       {
         "@type": "Organization",
-        "@id": "https://kwasman-link.web.app/#organization",
+        "@id": "https://kwasmanlink.web.app/#organization",
         "name": "Kwasman Links Ventures",
-        "url": "https://kwasman-link.web.app/",
-        "logo": "https://kwasman-link.web.app/icons/Icon-512.png",
+        "url": "https://kwasmanlink.web.app/",
+        "logo": "https://kwasmanlink.web.app/icons/Icon-512.png",
         "description": "Rent, buy, sell and swap cars, spare parts, perfumes, clothes and phones. Diagnostics, key replacement and DV plates."
       },
       {
         "@type": "WebSite",
-        "@id": "https://kwasman-link.web.app/#website",
-        "url": "https://kwasman-link.web.app/",
+        "@id": "https://kwasmanlink.web.app/#website",
+        "url": "https://kwasmanlink.web.app/",
         "name": "Kwasman Links Ventures",
-        "publisher": { "@id": "https://kwasman-link.web.app/#organization" },
+        "publisher": { "@id": "https://kwasmanlink.web.app/#organization" },
         "inLanguage": "en"
+      },
+      {
+        "@type": "AutoDealer",
+        "@id": "https://kwasmanlink.web.app/#store",
+        "name": "Kwasman Links Ventures",
+        "url": "https://kwasmanlink.web.app/",
+        "image": "https://kwasmanlink.web.app/icons/Icon-512.png",
+        "telephone": "+233244244216",
+        "priceRange": "GH₵",
+        "currenciesAccepted": "GHS",
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "Awoshie, Nii Bortey Junction",
+          "addressLocality": "Accra",
+          "addressCountry": "GH"
+        },
+        "areaServed": { "@type": "Country", "name": "Ghana" },
+        "openingHoursSpecification": {
+          "@type": "OpeningHoursSpecification",
+          "dayOfWeek": [
+            "Monday", "Tuesday", "Wednesday", "Thursday",
+            "Friday", "Saturday"
+          ],
+          "opens": "08:00",
+          "closes": "18:00"
+        }
       }
     ]
   }
@@ -320,35 +349,80 @@
                window.navigator.standalone === true;
       }
 
-      window.addEventListener('beforeinstallprompt', function (e) {
-        // Stop the browser's own prompt; we show ours instead.
-        e.preventDefault();
-        deferredPrompt = e;
-        if (isStandalone()) return;
-        if (sessionStorage.getItem(DISMISS_KEY) === '1') return;
+      // iOS Safari never fires `beforeinstallprompt`, so the only way to
+      // reach those users is to tell them where the Share menu is. iPadOS
+      // reports itself as a Mac, hence the touch-points check.
+      function isIOS() {
+        var ua = navigator.userAgent || '';
+        return /iPad|iPhone|iPod/.test(ua) ||
+               (ua.indexOf('Macintosh') !== -1 && navigator.maxTouchPoints > 1);
+      }
+
+      // A dismissal is remembered for a week, not just the session: the
+      // banner used to reappear on every new tab, which reads as nagging.
+      function dismissedRecently() {
+        try {
+          var at = parseInt(localStorage.getItem(DISMISS_KEY) || '0', 10);
+          return at > 0 && (Date.now() - at) < 7 * 24 * 60 * 60 * 1000;
+        } catch (e) { return false; }
+      }
+
+      function rememberDismissal() {
+        try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch (e) {}
+      }
+
+      function showInstallBanner() {
+        if (isStandalone()) return;          // already installed
+        if (dismissedRecently()) return;
         showBanner(
           'pwa-install',
           'Install Kwasman for quick access and offline browsing.',
           'Install',
           function () {
-            if (!deferredPrompt) return;
-            deferredPrompt.prompt();
-            deferredPrompt.userChoice.then(function (choice) {
-              if (choice && choice.outcome === 'accepted') {
-                deferredPrompt = null;
-              }
-            });
+            if (deferredPrompt) {
+              deferredPrompt.prompt();
+              deferredPrompt.userChoice.then(function (choice) {
+                if (choice && choice.outcome === 'accepted') {
+                  deferredPrompt = null;
+                }
+              });
+              return;
+            }
+            // No native prompt available (iOS, Firefox): show the manual
+            // instructions instead of a button that does nothing.
+            showBanner(
+              'pwa-install',
+              isIOS()
+                ? 'Tap Share, then "Add to Home Screen".'
+                : 'Open your browser menu and choose "Install app".',
+              null, null, 'Got it'
+            );
           },
           'Not now'
         );
+      }
+
+      window.addEventListener('beforeinstallprompt', function (e) {
+        // Stop the browser's own prompt; we show ours instead.
+        e.preventDefault();
+        deferredPrompt = e;
+        showInstallBanner();
       });
 
-      // Remember a dismissal for the rest of the session so we do not nag.
+      // iOS/Firefox: no beforeinstallprompt, so offer the manual route once
+      // the app has loaded and the user is not already installed.
+      window.addEventListener('load', function () {
+        if (deferredPrompt) return;          // native prompt already handled it
+        if (!isIOS() && !/Firefox/.test(navigator.userAgent || '')) return;
+        setTimeout(showInstallBanner, 2500);
+      });
+
+      // Remember a dismissal so we do not nag on every new tab.
       document.addEventListener('click', function (e) {
         var t = e.target;
         if (t && t.classList && t.classList.contains('pwa-btn') &&
-            t.textContent === 'Not now') {
-          sessionStorage.setItem(DISMISS_KEY, '1');
+            (t.textContent === 'Not now' || t.textContent === 'Got it')) {
+          rememberDismissal();
         }
       });
 
@@ -400,7 +474,10 @@
         });
       }
 
+      var waitingWorker = null;
+
       function offerUpdate(worker) {
+        waitingWorker = worker;
         showBanner(
           'pwa-update',
           'A new version of Kwasman is available.',
@@ -413,6 +490,14 @@
           'Later'
         );
       }
+
+      // "Later" only hides the banner. Re-offer it when the user returns to
+      // the tab, so a long-lived installed app is not stuck on old code.
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible' && waitingWorker) {
+          offerUpdate(waitingWorker);
+        }
+      });
     })();
   </script>
 

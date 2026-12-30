@@ -19,6 +19,7 @@ class CarCard extends StatelessWidget {
     this.whatsappNumber,
     this.recentlyViewed,
     this.similar = const <Car>[],
+    this.similarFor,
   });
 
   final Car car;
@@ -31,6 +32,10 @@ class CarCard extends StatelessWidget {
 
   /// Suggestions shown at the bottom of the detail screen.
   final List<Car> similar;
+
+  /// Recomputes suggestions for a listing opened from the detail screen, so a
+  /// suggestion tapped there still gets suggestions of its own.
+  final List<Car> Function(Car car)? similarFor;
 
   /// Admin-configured WhatsApp number; falls back to the built-in default.
   final String? whatsappNumber;
@@ -127,6 +132,7 @@ class CarCard extends StatelessWidget {
           recentlyViewed: recentlyViewed,
           whatsappNumber: whatsappNumber,
           similar: similar,
+          similarFor: similarFor,
         ),
       ),
     );

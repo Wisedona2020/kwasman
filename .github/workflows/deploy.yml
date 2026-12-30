@@ -180,7 +180,7 @@ jobs:
           # The script mints its own token from the service-account key.
           python3 tools/gen_product_pages.py \
             --out build/web \
-            --site https://kwasman-link.web.app
+            --site https://kwasmanlink.web.app
 
       # Rules are not covered by action-hosting-deploy, so deploy them here.
       # Without this, edits to storage.rules / firestore.rules never reach
@@ -207,9 +207,15 @@ jobs:
           # unconditionally, and --force only affects Cloud Functions).
           # The one bypass is the CLI's own configstore cache: check() reads
           # apiEnablementCache[project][hostname] and returns early without
-          # any network call. The APIs are already enabled on this project,
-          # so seeding that cache is truthful, not a workaround for a real
-          # problem.
+          # any network call.
+          #
+          # Only firestore is seeded. firebasestorage is deliberately NOT:
+          # that API really is disabled on kwasmanlink (the deploy fails
+          # with "Cloud Storage for Firebase API has not been used in
+          # project ... or it is disabled"), and seeding it would only
+          # suppress the preflight so the deploy dies one call later on
+          # defaultBucket with the same 403. Let the preflight report the
+          # truth and let the classifier below name the real fix.
           mkdir -p "$HOME/.config/configstore"
           python3 - <<'PYEOF'
           import json, os, pathlib
@@ -221,12 +227,11 @@ jobs:
               except Exception:
                   cfg = {}
           cache = cfg.get("apiEnablementCache", {})
-          cache.setdefault("kwasman-link", {})
-          for host in ("firestore.googleapis.com", "firebasestorage.googleapis.com"):
-              cache["kwasman-link"][host] = True
+          cache.setdefault("kwasmanlink", {})
+          cache["kwasmanlink"]["firestore.googleapis.com"] = True
           cfg["apiEnablementCache"] = cache
           path.write_text(json.dumps(cfg))
-          print("Seeded API-enablement cache for kwasman-link.")
+          print("Seeded API-enablement cache for kwasmanlink (firestore only).")
           PYEOF
           #
           # Rules deploys still need the Firebase Rules Admin role on the
@@ -239,7 +244,7 @@ jobs:
             log=$(mktemp)
             if npx --yes firebase-tools@15 deploy \
                  --only "$target" \
-                 --project kwasman-link \
+                 --project kwasmanlink \
                  --non-interactive 2>&1 | tee "$log"; then
               echo "Deployed $target rules."
               rm -f "$log"
@@ -256,15 +261,15 @@ jobs:
             if grep -qi 'has not been used in project\|is disabled' "$log"; then
               echo "::error::$target rules: the API is not enabled (or the"
               echo "::error::default bucket was never provisioned) on"
-              echo "::error::kwasman-link. This is NOT an IAM problem."
-              echo "::error::Open Firebase Console -> Storage for kwasman-link"
+              echo "::error::kwasmanlink. This is NOT an IAM problem."
+              echo "::error::Open Firebase Console -> Storage for kwasmanlink"
               echo "::error::and click Get Started to provision the default"
               echo "::error::bucket, then re-run this workflow."
             elif grep -qi 'firebaserules\|:test' "$log"; then
               echo "::error::$target rules: the service account cannot call"
               echo "::error::firebaserules.googleapis.com. Grant it the"
               echo "::error::'Firebase Rules Admin' role"
-              echo "::error::(roles/firebaserules.admin) on kwasman-link in"
+              echo "::error::(roles/firebaserules.admin) on kwasmanlink in"
               echo "::error::the Google Cloud console, then re-run."
             else
               echo "::error::$target rules: deploy failed for an"
@@ -306,5 +311,5 @@ jobs:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           # Must match .firebaserc. Keep these in sync.
-          projectId: kwasman-link
+          projectId: kwasmanlink
           channelId: live

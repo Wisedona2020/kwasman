@@ -1,68 +1,39 @@
 plugins {
-    id "com.android.application"
-    id "kotlin-android"
-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin plugins.
-    id "dev.flutter.flutter-gradle-plugin"
-    id "com.google.gms.google-services"
-}
-
-def keystoreProperties = new Properties()
-def keystorePropertiesFile = rootProject.file("key.properties")
-if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+    id 'com.android.application'
+    id 'com.google.gms.google-services'
 }
 
 android {
-    namespace = "com.kwasman.links"
-    compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
+    namespace 'com.kwasman.links'
+    compileSdk 36
 
     defaultConfig {
-        applicationId = "com.kwasman.links"
-        // firebase_auth / cloud_firestore require 21+; 23 is the practical floor
-        // for the current plugin set.
-        minSdk = 23
-        targetSdk = flutter.targetSdkVersion
-        versionCode = flutter.versionCode
-        versionName = flutter.versionName
-    }
-
-    signingConfigs {
-        release {
-            // Populated in CI from repository secrets (see .github/workflows/android.yml).
-            // Falls back to debug signing when key.properties is absent so a local
-            // `flutter build apk` still works without a keystore.
-            if (keystorePropertiesFile.exists()) {
-                keyAlias = keystoreProperties["keyAlias"]
-                keyPassword = keystoreProperties["keyPassword"]
-                storeFile = keystoreProperties["storeFile"] ? file(keystoreProperties["storeFile"]) : null
-                storePassword = keystoreProperties["storePassword"]
-            }
-        }
+        // MUST match the package_name in google-services.json
+        // (client[0].client_info.android_client_info.package_name).
+        applicationId 'com.kwasman.links'
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
     }
 
     buildTypes {
         release {
-            signingConfig = keystorePropertiesFile.exists()
-                ? signingConfigs.release
-                : signingConfigs.debug
-            minifyEnabled = false
-            shrinkResources = false
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
-}
 
-kotlin {
-    compilerOptions {
-        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
 }
 
-flutter {
-    source = "../.."
+dependencies {
+    // Firebase BoM pins every Firebase artifact to a compatible version.
+    implementation platform('com.google.firebase:firebase-bom:34.19.0')
+    implementation 'com.google.firebase:firebase-firestore'
+    implementation 'com.google.firebase:firebase-storage'
+    implementation 'com.google.firebase:firebase-auth'
 }

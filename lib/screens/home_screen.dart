@@ -139,6 +139,9 @@ class _HomeScreenState extends State<HomeScreen> {
           recentlyViewed: _recentlyViewed,
           whatsappNumber: _whatsappNumber,
           similar: _similarTo(car, pool),
+          // Tapping a suggestion inside the detail screen pushes another
+          // detail screen; without the pool it could not suggest anything.
+          similarFor: (c) => _similarTo(c, pool),
         ),
       ),
     );
@@ -417,7 +420,10 @@ class _HomeScreenState extends State<HomeScreen> {
             conditions: _conditionsIn(all),
             category: _category,
             categories: _categoriesIn(all),
-            onCategoryChanged: (v) => setState(() => _category = v),
+            onCategoryChanged: (v) => setState(() {
+              _category = v;
+              _condition = null;
+            }),
             onSortChanged: (v) => setState(() => _sort = v),
             onConditionChanged: (v) => setState(() => _condition = v),
             onPriceBandChanged: (v) => setState(() => _priceBand = v),
@@ -716,7 +722,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// Applies a category filter and brings the filtered listings into view.
   void _selectCategory(String? category) {
-    setState(() => _category = category);
+    setState(() {
+      _category = category;
+      // A condition chip from the previous section may not exist in the new
+      // one, which would leave the shopper staring at an empty list with no
+      // visible way to undo it.
+      _condition = null;
+    });
     final target = _listingsKey.currentContext;
     if (target != null) {
       Scrollable.ensureVisible(

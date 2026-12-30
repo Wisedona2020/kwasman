@@ -11,7 +11,7 @@ Open Graph tags, and links back into the Flutter app. The app itself is
 untouched — these pages exist purely so search engines have something to rank.
 
 Usage:
-    python3 tools/gen_product_pages.py --out build/web --site https://kwasman-link.web.app
+    python3 tools/gen_product_pages.py --out build/web --site https://kwasmanlink.web.app
 
 Requires GOOGLE_APPLICATION_CREDENTIALS (a service account with Firestore read)
 or an already-authenticated gcloud session.
@@ -28,11 +28,14 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-PROJECT_ID = "kwasman-link"
+PROJECT_ID = "kwasmanlink"
 COLLECTION = "cars"
 SITE_NAME = "Kwasman Links Ventures"
 BRAND_COLOR = "#F97316"
 BG_COLOR = "#0F172A"
+# The shop prices in Ghanaian cedis (Car.formatPriceMinor emits "GHS ...").
+# This was KES, which told Google every listing was priced in Kenyan shillings.
+CURRENCY = "GHS"
 
 
 def fetch_listings(project_id: str) -> list[dict]:
@@ -246,14 +249,52 @@ def page_html(listing: dict, site: str) -> str:
     }
     if image:
         ld["image"] = image
-    if price:
+    # Prefer the numeric twin the app writes: `price` is a display string that
+    # an admin may have edited out of sync, and stripping non-digits from
+    # "GHS 120,000" would yield 120000 rather than 12000000 minor units.
+    minor = listing.get("priceMinor")
+    amount = None
+    if isinstance(minor, (int, float)) and minor > 0:
+        amount = f"{minor / 100:.2f}"
+    elif price:
+        digits = "".join(ch for ch in str(price) if ch.isdigit() or ch == ".")
+        amount = digits or None
+    if amount:
         ld["offers"] = {
             "@type": "Offer",
-            "price": "".join(ch for ch in str(price) if ch.isdigit() or ch == "."),
-            "priceCurrency": "KES",
+            "price": amount,
+            "priceCurrency": CURRENCY,
             "availability": "https://schema.org/InStock",
             "url": canonical,
         }
+
+    # BreadcrumbList gives Google a trail to show in results instead of a bare
+    # URL, and ties the product page back to the storefront.
+    ld["@context"] = "https://schema.org"
+    crumbs = {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {
+                "@type": "ListItem",
+                "position": 1,
+                "name": SITE_NAME,
+                "item": f"{site}/",
+            },
+            {
+                "@type": "ListItem",
+                "position": 2,
+                "name": category,
+                "item": f"{site}/?category={urllib.parse.quote(str(category))}",
+            },
+            {
+                "@type": "ListItem",
+                "position": 3,
+                "name": name,
+                "item": canonical,
+            },
+        ],
+    }
 
     gallery = "".join(
         f'<img src="{esc(i)}" alt="{esc(name)}" loading="lazy">' for i in images[:6]
@@ -273,8 +314,13 @@ def page_html(listing: dict, site: str) -> str:
 <meta property="og:url" content="{esc(canonical)}">
 <meta property="og:site_name" content="{esc(SITE_NAME)}">
 {f'<meta property="og:image" content="{esc(image)}">' if image else ''}
+{f'<meta property="og:image:alt" content="{esc(name)}">' if image else ''}
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{esc(title)}">
+<meta name="twitter:description" content="{esc(summary)}">
+{f'<meta name="twitter:image" content="{esc(image)}">' if image else ''}
 <script type="application/ld+json">{json.dumps(ld)}</script>
+<script type="application/ld+json">{json.dumps(crumbs)}</script>
 <style>
   body {{ margin:0; background:{BG_COLOR}; color:#F8FAFC;
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }}
@@ -308,12 +354,28 @@ def page_html(listing: dict, site: str) -> str:
 """
 
 
+def _lastmod(listing: dict) -> str:
+    """Best-effort W3C datetime for a listing, or "" if unknown.
+
+    Firestore timestamps decode to ISO-8601 strings, which is already the
+    format sitemaps want. Anything unparseable is dropped rather than
+    emitting a malformed <lastmod> that makes Google reject the whole file.
+    """
+    for key in ("updatedAt", "createdAt"):
+        value = listing.get(key)
+        if isinstance(value, str) and len(value) >= 10:
+            return value[:10]
+    return ""
+
+
 def sitemap_xml(listings: list[dict], site: str) -> str:
     urls = [f"  <url><loc>{esc(site)}/</loc><changefreq>daily</changefreq></url>"]
     for listing in listings:
+        lastmod = _lastmod(listing)
         urls.append(
             f"  <url><loc>{esc(site)}/p/{listing['id']}</loc>"
-            f"<changefreq>weekly</changefreq></url>"
+            + (f"<lastmod>{esc(lastmod)}</lastmod>" if lastmod else "")
+            + "<changefreq>weekly</changefreq></url>"
         )
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -326,7 +388,7 @@ def sitemap_xml(listings: list[dict], site: str) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="build/web")
-    ap.add_argument("--site", default="https://kwasman-link.web.app")
+    ap.add_argument("--site", default="https://kwasmanlink.web.app")
     ap.add_argument("--project", default=PROJECT_ID)
     args = ap.parse_args()
 

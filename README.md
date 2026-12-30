@@ -40,7 +40,7 @@ flutter run
 
 ## Deploy to Firebase Hosting
 
-Project: `kwasman-link` (see `.firebaserc`).
+Project: `kwasmanlink` (see `.firebaserc`).
 
 ```bash
 # one-time
