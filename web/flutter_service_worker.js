@@ -5,7 +5,11 @@
 
 // Bump this whenever the app shell changes. The page compares the running
 // worker's cache name against the freshly-fetched one to detect an update.
-const CACHE_NAME = 'kwasman-v3';
+//
+// v4: the project moved to kwasmanlink. The v3 cache still holds the old
+// main.dart.js, which boots against a dead Firebase project and never
+// paints — the splash stayed up forever. Bumping the name is what evicts it.
+const CACHE_NAME = 'kwasman-v4';
 
 // App shell: the minimum needed to boot the Flutter web app.
 const APP_SHELL = [
@@ -87,6 +91,25 @@ self.addEventListener('fetch', (event) => {
           return res;
         })
         .catch(() => caches.match('index.html').then((r) => r || caches.match('./')))
+    );
+    return;
+  }
+
+  // The app bundle must never be served stale: a cached main.dart.js that
+  // boots against a retired Firebase project leaves the splash up forever.
+  // Network-first, cache only as the offline fallback.
+  if (url.pathname.endsWith('/main.dart.js') ||
+      url.pathname.endsWith('/flutter_bootstrap.js')) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.status === 200 && res.type === 'basic') {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req))
     );
     return;
   }
