@@ -295,7 +295,9 @@ jobs:
           set -euo pipefail
           echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          BUCKET=$(python3 -c 'import json; print(json.load(open("firebase.json"))["storage"]["bucket"])')
+          # firebase.json's "storage" key is a LIST of bucket objects, not a
+          # single object, so index [0] before reading "bucket".
+          BUCKET=$(python3 -c 'import json; s=json.load(open("firebase.json"))["storage"]; print((s[0] if isinstance(s, list) else s)["bucket"])')
           echo "Applying CORS to gs://$BUCKET"
           if gcloud storage buckets update "gs://$BUCKET" --cors-file=cors.json; then
             echo "Storage CORS applied."
