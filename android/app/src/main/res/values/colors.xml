@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Android 12+ splash screen background (values-v31/styles.xml). -->
+    <color name="splash_background">#142A4B</color>
     <color name="brand">#142A4B</color>
     <color name="brand_accent">#0F7B6C</color>
     <color name="surface">#F4F8FD</color>
