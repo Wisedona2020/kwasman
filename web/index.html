@@ -489,9 +489,20 @@
               console.warn('Service worker registration failed:', err);
             });
 
-          // Reload once the new worker takes control.
+          // Reload once a NEW worker takes control of an already-controlled
+          // page. `controllerchange` also fires on the very first install,
+          // when the worker claims a page that had no controller — reloading
+          // then would bounce the freshly-painted app straight back to the
+          // splash screen. Only reload when we are replacing a controller
+          // that was already there.
+          var hadController = !!navigator.serviceWorker.controller;
           var reloaded = false;
           navigator.serviceWorker.addEventListener('controllerchange', function () {
+            if (!hadController) {
+              // First install: adopt the new controller, do not reload.
+              hadController = true;
+              return;
+            }
             if (reloaded) return;
             reloaded = true;
             window.location.reload();
