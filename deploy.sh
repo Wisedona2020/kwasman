@@ -16,5 +16,10 @@ flutter build web --release
 
 [ -f build/web/index.html ] || { echo "ERROR: build/web/index.html missing"; exit 1; }
 
+# `flutter build web` overwrites index.html with its stock template; restore
+# the real app shell (splash, PWA banners, SEO tags) and our service worker.
+cp web/flutter_service_worker.js build/web/flutter_service_worker.js
+sed 's|\$FLUTTER_BASE_HREF|/|g' web/index.html > build/web/index.html
+
 echo "==> firebase deploy --only hosting"
 firebase deploy --only hosting

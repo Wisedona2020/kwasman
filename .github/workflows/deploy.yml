@@ -154,10 +154,22 @@ jobs:
       # Flutter generates its own flutter_service_worker.js, which does not
       # precache the manifest/icons and changes cache name every build.
       # Our hand-written SW is the source of truth for PWA installability.
-      - name: Install PWA service worker
+      #
+      # `flutter build web` also overwrites build/web/index.html with its stock
+      # template, which has no splash, no PWA banners, no SEO tags and no
+      # viewport-fit=cover. web/index.html is the real app shell, so install it
+      # too — otherwise the deployed site is the bare Flutter shell.
+      - name: Install PWA service worker and app shell
         run: |
+          set -euo pipefail
           cp web/flutter_service_worker.js build/web/flutter_service_worker.js
           echo "Installed custom service worker."
+          # $FLUTTER_BASE_HREF is the placeholder Flutter substitutes; the site
+          # is served from the domain root.
+          sed 's|\$FLUTTER_BASE_HREF|/|g' web/index.html > build/web/index.html
+          grep -q 'id="splash"' build/web/index.html \
+            || { echo "::error::build/web/index.html is missing the app shell"; exit 1; }
+          echo "Installed custom index.html."
 
       # Flutter web paints listings onto a canvas, so Googlebot sees an empty
       # shell: no per-product URL, no title, no structured data. This step
