@@ -9,11 +9,12 @@
 // v4: the project moved to kwasmanlink. The v3 cache still holds the old
 // main.dart.js, which boots against a dead Firebase project and never
 // paints — the splash stayed up forever. Bumping the name is what evicts it.
-const CACHE_NAME = 'kwasman-v4';
+const CACHE_NAME = 'kwasman-v5';
 
 // App shell: the minimum needed to boot the Flutter web app.
 const APP_SHELL = [
   './',
+  '/',
   'index.html',
   'manifest.json',
   'flutter_bootstrap.js',
@@ -87,10 +88,22 @@ self.addEventListener('fetch', (event) => {
       fetch(req)
         .then((res) => {
           const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put('index.html', copy));
+          // Store under both keys the fallback chain looks for, so a later
+          // offline navigation finds the shell regardless of which it asks.
+          caches.open(CACHE_NAME).then((c) => Promise.all([
+            c.put('index.html', copy.clone()),
+            c.put('/', copy),
+          ]));
           return res;
         })
-        .catch(() => caches.match('index.html').then((r) => r || caches.match('./')))
+        // Offline: fall back to the cached shell. Try every key the shell may
+        // have been stored under — an installed PWA navigates to `/`, while
+        // the precache list also holds `./` and `index.html`. Matching only
+        // one of them left the installed app with a rejected respondWith
+        // (blank screen) whenever the key differed.
+        .catch(() => caches.match('index.html')
+          .then((r) => r || caches.match('/'))
+          .then((r) => r || caches.match('./')))
     );
     return;
   }
