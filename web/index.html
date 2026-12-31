@@ -262,12 +262,37 @@
 
   <script>
     // Remove the splash once the Flutter view has painted its first frame.
-    window.addEventListener('flutter-first-frame', function () {
+    //
+    // flutter-first-frame is not guaranteed to fire: if the Dart entrypoint
+    // throws before runApp() (e.g. Firebase.initializeApp failing offline),
+    // Flutter never paints and the event never arrives. The splash then stays
+    // up forever and the app looks like it "bounces back to the splash".
+    // So: hide on the event, but also hide on a timeout and on any uncaught
+    // error, so a boot failure shows the app's own error screen instead of an
+    // endless splash.
+    (function () {
       var splash = document.getElementById('splash');
       if (!splash) return;
-      splash.classList.add('hidden');
-      setTimeout(function () { splash.remove(); }, 300);
-    });
+
+      var hidden = false;
+      function hideSplash() {
+        if (hidden) return;
+        hidden = true;
+        splash.classList.add('hidden');
+        setTimeout(function () { splash.remove(); }, 300);
+      }
+
+      window.addEventListener('flutter-first-frame', hideSplash);
+
+      // Safety net: if Flutter has not painted within 12s, stop blocking the
+      // screen. The app's own BootErrorScreen (or a blank canvas) is more
+      // useful to the user than a splash that never ends.
+      setTimeout(hideSplash, 12000);
+
+      // A hard boot error should surface immediately.
+      window.addEventListener('error', hideSplash);
+      window.addEventListener('unhandledrejection', hideSplash);
+    })();
   </script>
 
   <script>
