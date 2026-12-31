@@ -750,7 +750,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: Material(
-        color: selected ? AppColors.brand : Colors.white,
+        color: selected ? AppColors.brand : AppColors.surface,
         borderRadius: BorderRadius.circular(10),
         elevation: selected ? 2 : 0,
         child: InkWell(
@@ -761,7 +761,7 @@ class _HomeScreenState extends State<HomeScreen> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                color: selected ? AppColors.brand : Colors.black12,
+                color: selected ? AppColors.brand : AppColors.textFaint,
               ),
             ),
             child: Row(
