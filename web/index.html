@@ -330,6 +330,9 @@
 
       function showBanner(id, text, actionLabel, onAction, dismissLabel) {
         var el = banner(id);
+        // Already on screen: rebuilding the DOM here is what made the banner
+        // flicker, because `beforeinstallprompt` fires repeatedly.
+        if (el.classList.contains('visible')) return;
         el.innerHTML = '';
         var msg = document.createElement('span');
         msg.className = 'pwa-msg';
@@ -427,10 +430,16 @@
         );
       }
 
+      // Chrome re-fires `beforeinstallprompt` on every service-worker update
+      // check, so without a latch the banner re-appears over and over.
+      var installPromptShown = false;
+
       window.addEventListener('beforeinstallprompt', function (e) {
         // Stop the browser's own prompt; we show ours instead.
         e.preventDefault();
         deferredPrompt = e;
+        if (installPromptShown) return;
+        installPromptShown = true;
         showInstallBanner();
       });
 
