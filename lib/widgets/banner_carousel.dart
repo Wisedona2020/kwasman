@@ -38,6 +38,13 @@ class _BannerCarouselState extends State<BannerCarousel> {
   Timer? _timer;
   int _index = 0;
 
+  /// True while the user is dragging, so the timer does not fight the gesture.
+  bool _userScrolling = false;
+
+  /// True while a programmatic page animation is in flight, so a tick that
+  /// lands mid-animation does not stack a second animation on top.
+  bool _animating = false;
+
   @override
   void initState() {
     super.initState();
@@ -48,30 +55,77 @@ class _BannerCarouselState extends State<BannerCarousel> {
   @override
   void didUpdateWidget(covariant BannerCarousel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Listings arrive asynchronously; restart the timer once there is more
-    // than one slide, and clamp the index if the list shrank.
-    if (oldWidget.listings.length != widget.listings.length) {
-      if (_index >= widget.listings.length) _index = 0;
-      _startTimer();
+    // Listings arrive asynchronously and may be replaced by a refresh with the
+    // same count but different content, so compare identity, not just length.
+    final changed = !_sameListings(oldWidget.listings, widget.listings);
+    if (!changed) return;
+
+    // The list may have shrunk below the current page. Clamp the index and
+    // move the controller with it, otherwise the next animateToPage starts
+    // from a page that no longer exists and PageView asserts.
+    final maxIndex = widget.listings.isEmpty ? 0 : widget.listings.length - 1;
+    if (_index > maxIndex) {
+      _index = maxIndex;
+      if (_controller.hasClients) {
+        // Jump after the frame so the new itemCount is laid out first.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_controller.hasClients) return;
+          _controller.jumpToPage(_index);
+        });
+      }
     }
+    _startTimer();
+  }
+
+  /// Element-wise identity comparison of two listing lists.
+  bool _sameListings(List<Car> a, List<Car> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!identical(a[i], b[i])) return false;
+    }
+    return true;
   }
 
   void _startTimer() {
     _timer?.cancel();
+    _timer = null;
     if (widget.listings.length < 2) return;
-    _timer = Timer.periodic(widget.interval, (_) {
-      if (!mounted || !_controller.hasClients) return;
-      final next = (_index + 1) % widget.listings.length;
-      _controller.animateToPage(
-        next,
-        duration: const Duration(milliseconds: 450),
-        curve: Curves.easeInOut,
-      );
-    });
+    _timer = Timer.periodic(widget.interval, (_) => _tick());
   }
 
-  void _pause() => _timer?.cancel();
-  void _resume() => _startTimer();
+  void _tick() {
+    if (!mounted || _userScrolling || _animating) return;
+    if (!_controller.hasClients) return;
+    final count = widget.listings.length;
+    if (count < 2) return;
+
+    // Derive the current page from the controller rather than trusting
+    // _index, which can lag behind a swipe that has not settled yet.
+    final page = _controller.page;
+    final current = page == null ? _index : page.round();
+    final next = (current + 1) % count;
+
+    _animating = true;
+    _controller
+        .animateToPage(
+          next,
+          duration: const Duration(milliseconds: 450),
+          curve: Curves.easeInOut,
+        )
+        .whenComplete(() => _animating = false);
+  }
+
+  void _pause() {
+    _userScrolling = true;
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  void _resume() {
+    _userScrolling = false;
+    _startTimer();
+  }
 
   @override
   void dispose() {
@@ -91,14 +145,24 @@ class _BannerCarouselState extends State<BannerCarousel> {
         children: [
           NotificationListener<ScrollNotification>(
             onNotification: (n) {
-              if (n is ScrollStartNotification) _pause();
-              if (n is ScrollEndNotification) _resume();
+              // Only react to the PageView's own scroll. Nested scrollables
+              // also bubble notifications up here and would restart the timer
+              // spuriously.
+              if (n.depth != 0) return false;
+              if (n is ScrollStartNotification) {
+                // A drag by the user pauses; a programmatic animation does not.
+                if (n.dragDetails != null) _pause();
+              } else if (n is ScrollEndNotification) {
+                if (_userScrolling) _resume();
+              }
               return false;
             },
             child: PageView.builder(
               controller: _controller,
               itemCount: widget.listings.length,
-              onPageChanged: (i) => setState(() => _index = i),
+              onPageChanged: (i) {
+                if (i != _index) setState(() => _index = i);
+              },
               itemBuilder: (context, i) => _slide(widget.listings[i]),
             ),
           ),
@@ -107,21 +171,25 @@ class _BannerCarouselState extends State<BannerCarousel> {
               bottom: 10,
               left: 0,
               right: 0,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (var i = 0; i < widget.listings.length; i++)
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 250),
-                      margin: const EdgeInsets.symmetric(horizontal: 3),
-                      width: i == _index ? 18 : 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: i == _index ? AppColors.brand : Colors.white54,
-                        borderRadius: BorderRadius.circular(3),
+              // The dots are decorative: let taps fall through to the slide
+              // underneath instead of being swallowed by this overlay.
+              child: IgnorePointer(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (var i = 0; i < widget.listings.length; i++)
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 250),
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        width: i == _index ? 18 : 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: i == _index ? AppColors.brand : Colors.white54,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
         ],
