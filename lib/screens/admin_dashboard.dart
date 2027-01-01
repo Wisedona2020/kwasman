@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/car.dart';
 import '../models/site_settings.dart';
+import '../services/banner_repository.dart';
 import '../services/car_repository.dart';
 import '../services/enquiry_service.dart';
 import '../services/photo_storage.dart';
@@ -10,6 +11,7 @@ import '../theme/app_theme.dart';
 import '../widgets/car_form_dialog.dart';
 import '../widgets/car_image.dart';
 import '../widgets/settings_dialog.dart';
+import 'carousel_manager_screen.dart';
 
 /// Admin-only screen for managing vehicle listings (create / read / update /
 /// delete). Access is gated by [AdminService] before this screen is pushed.
@@ -129,9 +131,42 @@ class _AdminDashboardState extends State<AdminDashboard> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Delete ${targets.length} listings?'),
-        content: Text(
-          '${targets.length == 1 ? 'This listing' : 'These listings'} will be '
-          'removed permanently, along with their photos.',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Show the actual cars, not just a count: a picture of what is
+            // about to disappear is unambiguous in a way a number is not.
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final car in targets.take(6))
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: CarImage(
+                      car: car,
+                      width: 56,
+                      height: 42,
+                      iconSize: 20,
+                    ),
+                  ),
+                if (targets.length > 6)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Text(
+                      '+${targets.length - 6}',
+                      style: const TextStyle(color: AppColors.textMuted),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '${targets.length == 1 ? 'This listing' : 'These listings'} will '
+              'be removed permanently, along with their photos.',
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -281,6 +316,28 @@ class _AdminDashboardState extends State<AdminDashboard> {
     }
   }
 
+  /// Opens the carousel manager. The listings are passed along so a slide can
+  /// be linked to one; a failed load just means no linkable listings, which
+  /// the manager handles.
+  Future<void> _openCarouselManager() async {
+    List<Car> cars;
+    try {
+      cars = await _future;
+    } catch (_) {
+      cars = const <Car>[];
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CarouselManagerScreen(
+          repository: BannerRepository(),
+          cars: cars,
+          storage: _storage,
+        ),
+      ),
+    );
+  }
+
   void _toast(String message) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
@@ -316,6 +373,11 @@ class _AdminDashboardState extends State<AdminDashboard> {
             icon: const Icon(Icons.link),
             tooltip: 'Edit business links',
             onPressed: _editSettings,
+          ),
+          IconButton(
+            icon: const Icon(Icons.view_carousel_outlined),
+            tooltip: 'Edit home carousel',
+            onPressed: _openCarouselManager,
           ),
         ],
       ),
@@ -355,6 +417,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       if (_selecting)
                         _selectionBar(visible)
                       else ...[
+                        _attentionStrip(cars),
                         _statsBar(cars),
                         _topPerformers(cars),
                         _filterBar(),
@@ -412,12 +475,40 @@ class _AdminDashboardState extends State<AdminDashboard> {
     final taps = _taps.values.fold<int>(0, (a, b) => a + b);
     final withPhotos = cars.where((c) => c.allImages.isNotEmpty).length;
     final cards = <Widget>[
-      _kpi('$onSale', 'On sale', Icons.directions_car_outlined, AppColors.brand),
-      _kpi('$sold', 'Sold', Icons.sell_outlined, Colors.redAccent),
-      _kpi('$taps', 'Enquiries', Icons.chat_bubble_outline,
-          AppColors.whatsapp),
-      _kpi('$withPhotos/${cars.length}', 'With photos',
-          Icons.photo_camera_outlined, Colors.lightBlueAccent),
+      _kpi(
+        '$onSale',
+        'On sale',
+        Icons.directions_car_outlined,
+        AppColors.brand,
+        active: _soldFilter == false,
+        onTap: () => setState(
+          () => _soldFilter = _soldFilter == false ? null : false,
+        ),
+      ),
+      _kpi(
+        '$sold',
+        'Sold',
+        Icons.sell_outlined,
+        Colors.redAccent,
+        active: _soldFilter == true,
+        onTap: () => setState(
+          () => _soldFilter = _soldFilter == true ? null : true,
+        ),
+      ),
+      // Enquiries has no matching filter, so this tile stays a readout
+      // rather than a shortcut that would lie about what it does.
+      _kpi(
+        '$taps',
+        'Enquiries',
+        Icons.chat_bubble_outline,
+        AppColors.whatsapp,
+      ),
+      _kpi(
+        '$withPhotos/${cars.length}',
+        'With photos',
+        Icons.photo_camera_outlined,
+        Colors.lightBlueAccent,
+      ),
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
@@ -442,13 +533,29 @@ class _AdminDashboardState extends State<AdminDashboard> {
   }
 
   /// A single KPI tile: icon, big number, muted label.
-  Widget _kpi(String value, String label, IconData icon, Color accent) {
-    return Container(
+  ///
+  /// When [onTap] is given the tile doubles as a filter shortcut, so the
+  /// admin can go from "3 sold" straight to those three listings instead of
+  /// reading the number and then hunting for the matching chip. The tile is
+  /// highlighted while its filter is the active one, so the top of the screen
+  /// always shows which view you are looking at.
+  Widget _kpi(
+    String value,
+    String label,
+    IconData icon,
+    Color accent, {
+    VoidCallback? onTap,
+    bool active = false,
+  }) {
+    final tile = Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: active ? accent.withValues(alpha: 0.18) : AppColors.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: accent.withValues(alpha: 0.25)),
+        border: Border.all(
+          color: accent.withValues(alpha: active ? 0.9 : 0.25),
+          width: active ? 2 : 1,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -480,6 +587,64 @@ class _AdminDashboardState extends State<AdminDashboard> {
             ),
           ),
         ],
+      ),
+    );
+    if (onTap == null) return tile;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: tile,
+    );
+  }
+
+  /// A single actionable line above the tiles, e.g. "3 listings have no
+  /// photo". Statistics tell the admin what is true; this tells them what to
+  /// do next, which is the one place a sentence earns its reading cost.
+  /// Hidden when there is nothing to fix.
+  Widget _attentionStrip(List<Car> cars) {
+    final noPhoto = cars.where((c) => c.allImages.isEmpty).length;
+    if (noPhoto == 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => setState(() {
+          // There is no "missing photo" filter, so the strip narrows the list
+          // by clearing the other filters and searching nothing — the admin
+          // then sees the whole inventory and can spot the empty thumbnails.
+          _soldFilter = null;
+          _rentFilter = null;
+          _categoryFilter = null;
+          _query = '';
+          _searchController.clear();
+        }),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.orange.withValues(alpha: 0.15),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.orange.withValues(alpha: 0.5)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.photo_camera_outlined,
+                  size: 18, color: Colors.orange),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '$noPhoto ${noPhoto == 1 ? 'listing has' : 'listings have'} '
+                  'no photo',
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const Icon(Icons.chevron_right, size: 18, color: Colors.orange),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -862,9 +1027,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
             borderRadius: BorderRadius.circular(8),
             child: CarImage(
               car: car,
-              width: 64,
-              height: 48,
-              iconSize: 24,
+              width: 96,
+              height: 72,
+              iconSize: 32,
             ),
           ),
           const SizedBox(width: 12),

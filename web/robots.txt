@@ -1,0 +1,13 @@
+# Kwasman Links Ventures — https://kwasmanlink.web.app/
+# Allow all crawlers full access to the public market front.
+
+User-agent: *
+Allow: /
+
+# Nothing here is private, but keep crawlers out of build artefacts and
+# the service worker so they do not waste crawl budget on them.
+Disallow: /flutter_service_worker.js
+Disallow: /canvaskit/
+Disallow: /assets/
+
+Sitemap: https://kwasmanlink.web.app/sitemap.xml

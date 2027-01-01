@@ -1,7 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Banner;
 
+import '../models/banner.dart';
 import '../models/car.dart';
 import '../theme/app_theme.dart';
 
@@ -14,7 +15,9 @@ class BannerCarousel extends StatefulWidget {
   const BannerCarousel({
     super.key,
     required this.listings,
+    this.banners = const <Banner>[],
     this.onTap,
+    this.onBannerTap,
     this.height = 180,
     this.interval = const Duration(seconds: 4),
   });
@@ -23,8 +26,16 @@ class BannerCarousel extends StatefulWidget {
   /// the carousel does not show four cars in a row.
   final List<Car> listings;
 
+  /// Admin-authored slides. When non-empty these replace the listing-derived
+  /// slides entirely, so the admin controls exactly what shoppers see.
+  final List<Banner> banners;
+
   /// Called when a slide is tapped, so the home screen can open the listing.
   final ValueChanged<Car>? onTap;
+
+  /// Called when an admin banner is tapped. The banner may have no linked
+  /// listing, in which case the home screen does nothing.
+  final ValueChanged<Banner>? onBannerTap;
 
   final double height;
   final Duration interval;
@@ -57,13 +68,14 @@ class _BannerCarouselState extends State<BannerCarousel> {
     super.didUpdateWidget(oldWidget);
     // Listings arrive asynchronously and may be replaced by a refresh with the
     // same count but different content, so compare identity, not just length.
-    final changed = !_sameListings(oldWidget.listings, widget.listings);
+    final changed = !_sameListings(oldWidget.listings, widget.listings) ||
+        !_sameBanners(oldWidget.banners, widget.banners);
     if (!changed) return;
 
     // The list may have shrunk below the current page. Clamp the index and
     // move the controller with it, otherwise the next animateToPage starts
     // from a page that no longer exists and PageView asserts.
-    final maxIndex = widget.listings.isEmpty ? 0 : widget.listings.length - 1;
+    final maxIndex = _slideCount == 0 ? 0 : _slideCount - 1;
     if (_index > maxIndex) {
       _index = maxIndex;
       if (_controller.hasClients) {
@@ -87,17 +99,34 @@ class _BannerCarouselState extends State<BannerCarousel> {
     return true;
   }
 
+  /// Same idea for banners: a reorder or a title edit produces new instances
+  /// with the same length, so identity is the only reliable signal.
+  bool _sameBanners(List<Banner> a, List<Banner> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!identical(a[i], b[i])) return false;
+    }
+    return true;
+  }
+
+  /// Admin banners win when present; otherwise fall back to listing slides.
+  bool get _usingBanners => widget.banners.isNotEmpty;
+
+  int get _slideCount =>
+      _usingBanners ? widget.banners.length : widget.listings.length;
+
   void _startTimer() {
     _timer?.cancel();
     _timer = null;
-    if (widget.listings.length < 2) return;
+    if (_slideCount < 2) return;
     _timer = Timer.periodic(widget.interval, (_) => _tick());
   }
 
   void _tick() {
     if (!mounted || _userScrolling || _animating) return;
     if (!_controller.hasClients) return;
-    final count = widget.listings.length;
+    final count = _slideCount;
     if (count < 2) return;
 
     // Derive the current page from the controller rather than trusting
@@ -136,7 +165,7 @@ class _BannerCarouselState extends State<BannerCarousel> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.listings.isEmpty) return const SizedBox.shrink();
+    if (_slideCount == 0) return const SizedBox.shrink();
 
     return SizedBox(
       height: widget.height,
@@ -159,14 +188,16 @@ class _BannerCarouselState extends State<BannerCarousel> {
             },
             child: PageView.builder(
               controller: _controller,
-              itemCount: widget.listings.length,
+              itemCount: _slideCount,
               onPageChanged: (i) {
                 if (i != _index) setState(() => _index = i);
               },
-              itemBuilder: (context, i) => _slide(widget.listings[i]),
+              itemBuilder: (context, i) => _usingBanners
+                  ? _bannerSlide(widget.banners[i])
+                  : _slide(widget.listings[i]),
             ),
           ),
-          if (widget.listings.length > 1)
+          if (_slideCount > 1)
             Positioned(
               bottom: 10,
               left: 0,
@@ -177,7 +208,7 @@ class _BannerCarouselState extends State<BannerCarousel> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    for (var i = 0; i < widget.listings.length; i++)
+                    for (var i = 0; i < _slideCount; i++)
                       AnimatedContainer(
                         duration: const Duration(milliseconds: 250),
                         margin: const EdgeInsets.symmetric(horizontal: 3),
@@ -190,6 +221,70 @@ class _BannerCarouselState extends State<BannerCarousel> {
                       ),
                   ],
                 ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// A single admin-authored slide: the uploaded photo with the optional
+  /// title / subtitle overlaid. Tapping opens the linked listing, if any.
+  Widget _bannerSlide(Banner banner) {
+    final hasText = banner.title.isNotEmpty || banner.subtitle.isNotEmpty;
+    return GestureDetector(
+      onTap: widget.onBannerTap == null
+          ? null
+          : () => widget.onBannerTap!(banner),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          _listingImage(banner.imageUrl),
+          if (hasText)
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Colors.black87],
+                  stops: [0.45, 1.0],
+                ),
+              ),
+            ),
+          if (hasText)
+            Positioned(
+              left: 15,
+              right: 15,
+              bottom: 24,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (banner.title.isNotEmpty)
+                    Text(
+                      banner.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  if (banner.subtitle.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      banner.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
         ],

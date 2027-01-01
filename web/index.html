@@ -17,18 +17,19 @@
   <meta property="og:title" content="Kwasman Links Ventures — Rent, Buy, Sell &amp; Swap">
   <meta property="og:description" content="Cars, spare parts, perfumes, clothes and phones. Rent, buy, sell and swap — plus diagnostics, key replacement and DV plates.">
   <meta property="og:url" content="https://kwasmanlink.web.app/">
-  <meta property="og:image" content="https://kwasmanlink.web.app/icons/Icon-512.png">
-  <meta property="og:image:width" content="512">
-  <meta property="og:image:height" content="512">
+  <meta property="og:image" content="https://kwasmanlink.web.app/icons/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:image:type" content="image/png">
-  <meta property="og:image:alt" content="Kwasman Links Ventures">
+  <meta property="og:image:alt" content="Kwasman Links Ventures — Rent, Buy, Sell &amp; Swap">
   <meta property="og:locale" content="en_US">
 
   <!-- Twitter / X card -->
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Kwasman Links Ventures — Rent, Buy, Sell &amp; Swap">
   <meta name="twitter:description" content="Cars, spare parts, perfumes, clothes and phones. Rent, buy, sell and swap — plus diagnostics, key replacement and DV plates.">
-  <meta name="twitter:image" content="https://kwasmanlink.web.app/icons/Icon-512.png">
+  <meta name="twitter:image" content="https://kwasmanlink.web.app/icons/og-image.png">
+  <meta name="twitter:image:alt" content="Kwasman Links Ventures — Rent, Buy, Sell &amp; Swap">
 
   <!-- Structured data: identifies the business and the site to search engines. -->
   <script type="application/ld+json">
@@ -41,7 +42,14 @@
         "name": "Kwasman Links Ventures",
         "url": "https://kwasmanlink.web.app/",
         "logo": "https://kwasmanlink.web.app/icons/Icon-512.png",
-        "description": "Rent, buy, sell and swap cars, spare parts, perfumes, clothes and phones. Diagnostics, key replacement and DV plates."
+        "description": "Rent, buy, sell and swap cars, spare parts, perfumes, clothes and phones. Diagnostics, key replacement and DV plates.",
+        "telephone": "+233244244216",
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "Awoshie, Nii Bortey Junction",
+          "addressLocality": "Accra",
+          "addressCountry": "GH"
+        }
       },
       {
         "@type": "WebSite",
@@ -75,6 +83,24 @@
           ],
           "opens": "08:00",
           "closes": "18:00"
+        },
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "telephone": "+233244244216",
+          "contactType": "sales",
+          "areaServed": "GH",
+          "availableLanguage": ["en"]
+        },
+        "hasOfferCatalog": {
+          "@type": "OfferCatalog",
+          "name": "Kwasman Links Ventures — products and services",
+          "itemListElement": [
+            { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Car sales, rentals and swaps" } },
+            { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Spare parts supply" } },
+            { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Car diagnostics" } },
+            { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Key replacement" } },
+            { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "DV plate assistance" } }
+          ]
         }
       }
     ]
@@ -259,6 +285,43 @@
     <div class="tagline">Rent &middot; Buy &middot; Sell &middot; Swap</div>
     <div class="bar"><span></span></div>
   </div>
+
+  <!--
+    Crawlable fallback. Flutter paints to a canvas, so a search engine that
+    does not execute JavaScript sees an empty page. This block gives crawlers
+    (and users with JS disabled) the real content: what the business does,
+    where it is, and how to reach it. It is hidden from sighted users by the
+    inline style and removed by Flutter once the app boots.
+  -->
+  <noscript>
+    <div style="max-width:720px;margin:0 auto;padding:32px 20px;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#F8FAFC;background:#0F172A;">
+      <h1>Kwasman Links Ventures &mdash; Rent, Buy, Sell &amp; Swap</h1>
+      <p>
+        Kwasman Links Ventures is a Ghanaian auto and general-goods dealer based at
+        Awoshie, Nii Bortey Junction, Accra. We rent, buy, sell and swap
+        <strong>cars</strong>, <strong>spare parts</strong>, <strong>perfumes</strong>,
+        <strong>clothes</strong> and <strong>phones</strong>.
+      </p>
+      <h2>Services</h2>
+      <ul>
+        <li>Car sales, rentals and swaps</li>
+        <li>Spare parts supply</li>
+        <li>Car diagnostics</li>
+        <li>Key replacement</li>
+        <li>DV plate assistance</li>
+      </ul>
+      <h2>Contact</h2>
+      <p>
+        Phone / WhatsApp: <a href="tel:+233244244216" style="color:#F97316;">+233 24 424 4216</a><br>
+        Address: Awoshie, Nii Bortey Junction, Accra, Ghana<br>
+        Hours: Monday&ndash;Saturday, 08:00&ndash;18:00
+      </p>
+      <p>
+        <a href="https://kwasmanlink.web.app/" style="color:#F97316;">Open the Kwasman Links market</a>
+        &mdash; JavaScript is required for the full interactive catalogue.
+      </p>
+    </div>
+  </noscript>
 
   <script>
     // Remove the splash once the Flutter view has painted its first frame.

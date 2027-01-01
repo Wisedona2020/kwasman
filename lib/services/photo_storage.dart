@@ -84,6 +84,72 @@ class PhotoStorage {
     }
   }
 
+  /// Uploads a carousel banner photo and returns its public URL.
+  ///
+  /// Banners live under `banners/<bannerId>/` so deleting a banner can sweep
+  /// its image with the same `listAll()` trick listings use. Shares the
+  /// extension check and size compression with [uploadCarPhoto].
+  Future<String> uploadBannerPhoto({
+    required String bannerId,
+    required Uint8List bytes,
+    required String fileName,
+  }) async {
+    final ext = _extensionOf(fileName);
+    if (!allowedExtensions.contains(ext)) {
+      throw PhotoStorageException(
+        'Unsupported image type ".$ext". Use JPG, PNG or WebP.',
+      );
+    }
+    if (bytes.isEmpty) {
+      throw const PhotoStorageException('That file is empty.');
+    }
+
+    var payload = bytes;
+    var payloadExt = ext;
+    if (payload.length > maxBytes) {
+      final shrunk = compressToFit(payload);
+      if (shrunk == null) {
+        throw PhotoStorageException(
+          'Image is too large (${_mb(bytes.length)} MB) and could not be '
+          'compressed. Maximum is ${_mb(maxBytes)} MB.',
+        );
+      }
+      payload = shrunk;
+      payloadExt = 'jpg';
+    }
+
+    final ref = _storage.ref().child(
+          'banners/$bannerId/${DateTime.now().millisecondsSinceEpoch}.$payloadExt',
+        );
+
+    try {
+      final task = await ref.putData(
+        payload,
+        SettableMetadata(
+          contentType: _contentTypeFor(payloadExt),
+          cacheControl: 'public, max-age=604800',
+        ),
+      );
+      return await task.ref.getDownloadURL();
+    } on FirebaseException catch (e) {
+      throw PhotoStorageException(_messageFor(e));
+    }
+  }
+
+  /// Removes every photo stored for [bannerId]. Best-effort, like
+  /// [deleteCarPhotos] — a failure must not block deleting the banner.
+  Future<int> deleteBannerPhotos(String bannerId) async {
+    try {
+      final listing = await _storage.ref().child('banners/$bannerId').listAll();
+      for (final item in listing.items) {
+        await item.delete();
+      }
+      return listing.items.length;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   /// Removes every photo stored for [carId]. Called when a listing is deleted
   /// so orphaned images do not accumulate (and keep costing storage).
   ///

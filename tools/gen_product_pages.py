@@ -368,18 +368,56 @@ def _lastmod(listing: dict) -> str:
     return ""
 
 
+def _image_urls(listing: dict) -> list[str]:
+    """Absolute photo URLs for a listing, cover first.
+
+    The image sitemap extension lets Google index the photos themselves,
+    which is what people actually search for ("Toyota Corolla Accra").
+    Only absolute http(s) URLs are emitted; anything else is dropped so a
+    malformed entry cannot invalidate the whole sitemap.
+    """
+    urls: list[str] = []
+    for key in ("imageAsset", "imageUrl", "image"):
+        value = listing.get(key)
+        if isinstance(value, str) and value.startswith(("http://", "https://")):
+            urls.append(value)
+    gallery = listing.get("imageAssets")
+    if isinstance(gallery, list):
+        for value in gallery:
+            if isinstance(value, str) and value.startswith(("http://", "https://")):
+                urls.append(value)
+    # Dedupe while preserving order.
+    seen: set[str] = set()
+    out: list[str] = []
+    for url in urls:
+        if url not in seen:
+            seen.add(url)
+            out.append(url)
+    return out
+
+
 def sitemap_xml(listings: list[dict], site: str) -> str:
-    urls = [f"  <url><loc>{esc(site)}/</loc><changefreq>daily</changefreq></url>"]
+    urls = [
+        f"  <url><loc>{esc(site)}/</loc>"
+        "<changefreq>daily</changefreq><priority>1.0</priority></url>"
+    ]
     for listing in listings:
         lastmod = _lastmod(listing)
+        images = "".join(
+            f"<image:image><image:loc>{esc(url)}</image:loc></image:image>"
+            for url in _image_urls(listing)
+        )
         urls.append(
             f"  <url><loc>{esc(site)}/p/{listing['id']}</loc>"
             + (f"<lastmod>{esc(lastmod)}</lastmod>" if lastmod else "")
-            + "<changefreq>weekly</changefreq></url>"
+            + "<changefreq>weekly</changefreq><priority>0.8</priority>"
+            + images
+            + "</url>"
         )
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n'
+        '        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'
         + "\n".join(urls)
         + "\n</urlset>\n"
     )
@@ -419,7 +457,16 @@ def main() -> int:
 
     (out / "sitemap.xml").write_text(sitemap_xml(live, args.site), encoding="utf-8")
     (out / "robots.txt").write_text(
-        f"User-agent: *\nAllow: /\nSitemap: {args.site}/sitemap.xml\n",
+        "User-agent: *\n"
+        "Allow: /\n"
+        "\n"
+        "# Build artefacts and the service worker are not content; keeping\n"
+        "# crawlers out of them preserves crawl budget for the product pages.\n"
+        "Disallow: /flutter_service_worker.js\n"
+        "Disallow: /canvaskit/\n"
+        "Disallow: /assets/\n"
+        "\n"
+        f"Sitemap: {args.site}/sitemap.xml\n",
         encoding="utf-8",
     )
 

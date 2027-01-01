@@ -1,13 +1,15 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Banner;
 
 import '../data/sample_data.dart';
 import '../models/car.dart';
 import '../services/admin_service.dart';
 import '../services/auth_service.dart';
 import '../models/site_settings.dart';
+import '../models/banner.dart';
+import '../services/banner_repository.dart';
 import '../services/car_repository.dart';
 import '../services/deep_link.dart';
 import '../services/favourites_store.dart';
@@ -44,6 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _searchController = TextEditingController();
   final AuthService _authService = AuthService();
   final CarRepository _repository = CarRepository();
+  final BannerRepository _bannerRepository = BannerRepository();
   final SettingsRepository _settingsRepository = SettingsRepository();
   final AdminService _adminService = const AdminService();
   final FavouritesStore _favourites = FavouritesStore();
@@ -67,6 +70,12 @@ class _HomeScreenState extends State<HomeScreen> {
   late final Stream<SiteSettings> _settingsStream =
       _settingsRepository.watchSettings();
   late final Stream<List<Car>> _carsStream = _repository.watchCars();
+
+  /// Admin-authored carousel slides. Empty (or erroring) means the carousel
+  /// falls back to slides derived from listings, so an unconfigured shop
+  /// still has a working hero.
+  late final Stream<List<Banner>> _bannersStream =
+      _bannerRepository.watchActiveBanners();
 
   /// Extra pages loaded on demand via "Load more".
   final List<Car> _moreCars = <Car>[];
@@ -130,6 +139,19 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// Pushes the detail screen for [car], suggesting others from [pool].
+  /// Opens the listing a banner links to. Banners without a link (or whose
+  /// listing has since been deleted) are inert rather than an error.
+  void _openBanner(Banner banner, List<Car> pool) {
+    final id = banner.linkCarId;
+    if (id == null || id.isEmpty) return;
+    for (final car in pool) {
+      if (car.id == id) {
+        _openCar(car, pool);
+        return;
+      }
+    }
+  }
+
   void _openCar(Car car, List<Car> pool) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -399,9 +421,19 @@ class _HomeScreenState extends State<HomeScreen> {
     return ListView(
         padding: EdgeInsets.only(top: insets.top, bottom: insets.bottom),
         children: [
-          BannerCarousel(
-            listings: _carouselListings(all),
-            onTap: (car) => _openCar(car, all),
+          StreamBuilder<List<Banner>>(
+            stream: _bannersStream,
+            builder: (context, snap) {
+              // A failed or empty banner stream just means "no admin slides",
+              // which falls back to the listing-derived carousel.
+              final banners = snap.data ?? const <Banner>[];
+              return BannerCarousel(
+                listings: _carouselListings(all),
+                banners: banners,
+                onTap: (car) => _openCar(car, all),
+                onBannerTap: (banner) => _openBanner(banner, all),
+              );
+            },
           ),
           if (showingSamples) _sampleDataNotice(),
           _searchField(),
