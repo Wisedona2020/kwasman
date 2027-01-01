@@ -41,6 +41,14 @@ service firebase.storage {
       allow delete: if isAdmin();
     }
 
+    // banners/<bannerId>/<timestamp>.<ext> — carousel slides uploaded from the
+    // admin dashboard. Same image/size validation as listing photos.
+    match /banners/{bannerId}/{fileName} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidImage();
+      allow delete: if isAdmin();
+    }
+
     // Deny everything else by default.
     match /{allPaths=**} {
       allow read, write: if false;

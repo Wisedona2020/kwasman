@@ -39,6 +39,15 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Home-screen carousel banners, managed from the admin dashboard's
+    // Carousel screen. Publicly readable so the shop can render the carousel;
+    // admin-only writes. The home screen falls back to listing-derived slides
+    // when this collection is empty, so a read failure is not fatal.
+    match /banners/{bannerId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
     // WhatsApp enquiry taps, one document per tap under
     // enquiries/<carId>/taps/<autoId>. Shoppers are anonymous, so create is
     // public; reading the counts is admin-only. Taps are append-only: nobody
