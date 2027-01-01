@@ -21,5 +21,11 @@ flutter build web --release
 cp web/flutter_service_worker.js build/web/flutter_service_worker.js
 sed 's|\$FLUTTER_BASE_HREF|/|g' web/index.html > build/web/index.html
 
+# Deploy rules and indexes BEFORE hosting. Shipping a build that writes to a
+# collection the live rules deny fails silently at runtime with
+# permission-denied, so the rules must never lag behind the code.
+echo "==> firebase deploy --only firestore:rules,firestore:indexes,storage"
+firebase deploy --only firestore:rules,firestore:indexes,storage
+
 echo "==> firebase deploy --only hosting"
 firebase deploy --only hosting

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'firebase_options.dart';
 import 'screens/home_screen.dart';
+import 'services/error_reporter.dart';
 import 'theme/app_theme.dart';
 import 'web_reload_stub.dart'
     if (dart.library.html) 'web_reload_web.dart';
@@ -41,6 +42,11 @@ Future<void> main() async {
     bootError = e;
     debugPrint('Firebase.initializeApp failed: $e\n$st');
   }
+
+  // Install unconditionally: the reporter resolves Firestore lazily and stays
+  // silent when there is no app, so it is safe before init succeeds — and a
+  // boot failure is exactly the error we most want recorded.
+  ErrorReporter().install();
 
   runApp(KwasmanApp(bootError: bootError));
 }
