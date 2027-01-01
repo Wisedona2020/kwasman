@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Fades and slides its child in on first build. [index] staggers the delay so
 /// a list of cards cascades in rather than appearing all at once.

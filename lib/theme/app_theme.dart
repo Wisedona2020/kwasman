@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Central palette. Every colour in the app comes from here so the brand can
 /// be re-skinned in one place.

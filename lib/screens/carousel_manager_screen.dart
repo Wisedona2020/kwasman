@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart' hide Banner;
+import 'package:material_ui/material_ui.dart' hide Banner;
 
 import '../models/banner.dart';
 import '../models/car.dart';
@@ -82,19 +82,19 @@ class _CarouselManagerScreenState extends State<CarouselManagerScreen> {
     );
   }
 
-  Widget _emptyState() => Center(
+  Widget _emptyState() => const Center(
         child: Padding(
-          padding: const EdgeInsets.all(32),
+          padding: EdgeInsets.all(32),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.view_carousel_outlined,
                 size: 56,
                 color: AppColors.textFaint,
               ),
-              const SizedBox(height: 16),
-              const Text(
+              SizedBox(height: 16),
+              Text(
                 'No slides yet',
                 style: TextStyle(
                   fontSize: 17,
@@ -102,8 +102,8 @@ class _CarouselManagerScreenState extends State<CarouselManagerScreen> {
                   color: AppColors.textPrimary,
                 ),
               ),
-              const SizedBox(height: 8),
-              const Text(
+              SizedBox(height: 8),
+              Text(
                 'The carousel is currently showing your listings. '
                 'Add a slide to put your own photo on the home screen.',
                 textAlign: TextAlign.center,
