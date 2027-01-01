@@ -9,7 +9,7 @@
 // v4: the project moved to kwasmanlink. The v3 cache still holds the old
 // main.dart.js, which boots against a dead Firebase project and never
 // paints — the splash stayed up forever. Bumping the name is what evicts it.
-const CACHE_NAME = 'kwasman-v5';
+const CACHE_NAME = 'kwasman-v6';
 
 // App shell: the minimum needed to boot the Flutter web app.
 const APP_SHELL = [
@@ -27,6 +27,12 @@ const APP_SHELL = [
   'icons/Icon-maskable-192.png',
   'icons/Icon-maskable-512.png',
   'apple-touch-icon.png',
+  // CanvasKit is ~7 MB and gates the first frame. Precaching it here means a
+  // repeat visit paints without waiting on it at all. It is served from our
+  // own origin (see canvasKitBaseUrl in index.html), so it is same-origin and
+  // cacheable — the gstatic.com copy was not.
+  'canvaskit/canvaskit.wasm',
+  'canvaskit/canvaskit.js',
 ];
 
 self.addEventListener('install', (event) => {

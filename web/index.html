@@ -546,6 +546,31 @@
     })();
   </script>
 
+  <!-- Preload the two files that gate the first frame. Without this the
+       browser only discovers main.dart.js after flutter_bootstrap.js has
+       parsed and executed, adding a full round trip to the critical path. -->
+  <link rel="preload" href="main.dart.js" as="script" crossorigin>
+  <link rel="preload" href="canvaskit/canvaskit.wasm" as="fetch" crossorigin>
+
+  <script>
+    // Flutter's default bootstrap pulls CanvasKit from
+    // https://www.gstatic.com/flutter-canvaskit/<engineRevision>/ — a ~7 MB
+    // third-party download on every cold start, plus a second DNS/TLS
+    // handshake before the first frame can paint. Point it at our own origin
+    // instead: the wasm is served from the same CDN as the rest of the app
+    // and is precached by the service worker, so repeat visits pay nothing.
+    //
+    // Read by flutter_bootstrap.js at execution time, so it must be defined
+    // before that script tag below.
+    window._flutter = window._flutter || {};
+    window._flutter.buildConfig = window._flutter.buildConfig || {};
+    window._flutter.buildConfig.builds = window._flutter.buildConfig.builds || [];
+    window._flutter.buildConfig.builds.forEach(function (b) {
+      b.canvasKitBaseUrl = 'canvaskit/';
+      b.useLocalCanvasKit = true;
+    });
+  </script>
+
   <script src="flutter_bootstrap.js" async></script>
 
   <!-- Crawlers that do not execute JavaScript (and users with JS disabled)

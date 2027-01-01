@@ -148,8 +148,18 @@ jobs:
             echo "No test/ directory yet — skipping."
           fi
 
+      # --pwa-strategy=none: we ship our own hand-written service worker
+      # (installed below), so Flutter's generated one is dead weight that
+      # would otherwise be precached and fight ours for control.
+      #
+      # The default web renderer is CanvasKit, which downloads a ~7 MB
+      # canvaskit.wasm from gstatic.com on every cold load. That third-party
+      # fetch is the single biggest cause of the slow first paint, so the
+      # build is configured to serve CanvasKit from our own origin (see the
+      # canvasKitBaseUrl override in web/index.html) and the wasm is
+      # precached by our service worker.
       - name: Build web
-        run: flutter build web --release
+        run: flutter build web --release --pwa-strategy=none
 
       # Flutter generates its own flutter_service_worker.js, which does not
       # precache the manifest/icons and changes cache name every build.
