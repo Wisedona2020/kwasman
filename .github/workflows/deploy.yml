@@ -202,7 +202,7 @@ jobs:
           # The script mints its own token from the service-account key.
           python3 tools/gen_product_pages.py \
             --out build/web \
-            --site https://kwasmanlink.web.app
+            --site https://kwasmanlinks.com
 
       # Rules are not covered by action-hosting-deploy, so deploy them here.
       # Without this, edits to storage.rules / firestore.rules never reach

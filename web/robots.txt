@@ -1,4 +1,4 @@
-# Kwasman Links Ventures — https://kwasmanlink.web.app/
+# Kwasman Links Ventures — https://kwasmanlinks.com/
 # Allow all crawlers full access to the public market front.
 
 User-agent: *
@@ -10,4 +10,4 @@ Disallow: /flutter_service_worker.js
 Disallow: /canvaskit/
 Disallow: /assets/
 
-Sitemap: https://kwasmanlink.web.app/sitemap.xml
+Sitemap: https://kwasmanlinks.com/sitemap.xml

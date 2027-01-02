@@ -11,7 +11,7 @@ Open Graph tags, and links back into the Flutter app. The app itself is
 untouched — these pages exist purely so search engines have something to rank.
 
 Usage:
-    python3 tools/gen_product_pages.py --out build/web --site https://kwasmanlink.web.app
+    python3 tools/gen_product_pages.py --out build/web --site https://kwasmanlinks.com
 
 Requires GOOGLE_APPLICATION_CREDENTIALS (a service account with Firestore read)
 or an already-authenticated gcloud session.
@@ -426,7 +426,7 @@ def sitemap_xml(listings: list[dict], site: str) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="build/web")
-    ap.add_argument("--site", default="https://kwasmanlink.web.app")
+    ap.add_argument("--site", default="https://kwasmanlinks.com")
     ap.add_argument("--project", default=PROJECT_ID)
     args = ap.parse_args()
 
