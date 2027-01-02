@@ -23,7 +23,9 @@ dependencies:
   shared_preferences: ^2.3.2
   share_plus: ^11.0.0
   material_ui: ^1.14.0
-  web: ^1.1.2
+  # Pinned: web 1.1.2 requires Dart ^3.13.0, but CI runs Dart 3.9.2.
+  # 1.1.1 needs only ^3.4.0 and provides the same window.location API.
+  web: 1.1.1
 
 dev_dependencies:
   flutter_test:
