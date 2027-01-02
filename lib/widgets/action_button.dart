@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 /// Full-width filled button matching the original `.btn` styling.
 class ActionButton extends StatelessWidget {

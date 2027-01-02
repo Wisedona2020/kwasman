@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:material_ui/material_ui.dart' hide Banner;
+import 'package:flutter/material.dart' hide Banner;
 
 import '../data/sample_data.dart';
 import '../models/car.dart';

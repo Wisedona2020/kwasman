@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart' hide Banner;
+import 'package:flutter/material.dart' hide Banner;
 
 import '../models/banner.dart';
 import '../models/car.dart';
